@@ -105,7 +105,9 @@ export async function resendVerification(): Promise<FormState> {
           : "Trop de codes demandés. Réessayez dans une heure.",
     };
   }
-  await sendCodeEmail(session.email, issued.code, "verify");
+  if (!(await sendCodeEmail(session.email, issued.code, "verify"))) {
+    return { message: `L'e-mail n'a pas pu partir. Réessayez dans ${RESEND_DELAY_MS / 1000} secondes.` };
+  }
   return { ok: true, message: `Un nouveau code est parti. Vous pourrez en redemander un dans ${RESEND_DELAY_MS / 1000} secondes.` };
 }
 

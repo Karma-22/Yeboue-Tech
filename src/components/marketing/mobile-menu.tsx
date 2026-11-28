@@ -88,9 +88,9 @@ export function MobileMenu({ links, solutions, cta, login, labels }: MobileMenuP
         </div>
 
         <div className="grid gap-2">
-          <a href={cta.href} className={buttonStyles({ size: "lg", block: true })}>
+          <Link href={cta.href} className={buttonStyles({ size: "lg", block: true })}>
             {cta.label}
-          </a>
+          </Link>
           <Link href={login.href} className={buttonStyles({ variant: "outline", size: "lg", block: true })}>
             {login.label}
           </Link>

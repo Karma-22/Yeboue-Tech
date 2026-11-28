@@ -33,9 +33,9 @@ export function SolutionPage({ locale, id }: { locale: Locale; id: SolutionId })
               {copy.intro}
             </p>
             <div className="mt-9 flex animate-rise flex-wrap items-center gap-3 [animation-delay:240ms]">
-              <a href={SIGNUP_PATH} className={buttonStyles({ size: "lg" })}>
+              <Link href={SIGNUP_PATH} className={buttonStyles({ size: "lg" })}>
                 {dict.hero.primary}
-              </a>
+              </Link>
               <a href="#fonctionnement" className={buttonStyles({ variant: "ghost", size: "lg" })}>
                 {dict.hero.secondary}
               </a>

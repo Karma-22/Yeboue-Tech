@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Check } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button";
 import { PLANS, TRIAL, type Plan } from "@/config/plans";
@@ -150,12 +151,12 @@ function Ticket({ plan, summary, points, lead, copy, href, featured = false, cla
           </ul>
 
           <div className="mt-auto pt-9">
-            <a
+            <Link
               href={href}
               className={buttonStyles({ variant: featured ? "primary" : "secondary", size: "lg", block: true })}
             >
               {copy.cta}
-            </a>
+            </Link>
           </div>
         </div>
 

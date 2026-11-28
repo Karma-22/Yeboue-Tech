@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { Auth } from "firebase/auth";
 import { signInWithGoogle } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,26 @@ async function loadAuth(): Promise<Loaded> {
   // Rien n'est gardé dans le navigateur : c'est le cookie du serveur qui tient la session.
   await sdk.setPersistence(auth, sdk.inMemoryPersistence);
   return { sdk, auth };
+}
+
+// Partagé par tous les boutons de la page : la connexion et l'inscription en portent chacune un.
+let loaded: Loaded | null = null;
+let loading: Promise<Loaded> | null = null;
+
+/** Télécharge Firebase Auth une seule fois ; un échec (réseau coupé) laisse réessayer plus tard. */
+function prepare(): Promise<Loaded> {
+  if (!loading) {
+    loading = loadAuth();
+    loading.then(
+      (value) => {
+        loaded = value;
+      },
+      () => {
+        loading = null;
+      },
+    );
+  }
+  return loading;
 }
 
 /** La personne a fermé la fenêtre ou cliqué deux fois : rien à lui dire. */
@@ -68,20 +88,14 @@ function GoogleMark() {
 
 /** Un trait « ou », puis le bouton Google. Se place sous le formulaire de connexion ou d'inscription. */
 export function GoogleSignIn({ label }: { label: string }) {
-  const loaded = useRef<Loaded | null>(null);
-  const loading = useRef<Promise<Loaded> | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  // Après l'entrée en scène de la page (auth-motion.tsx, auth-switch.tsx), pour qu'elle reste fluide
+  // même sur un petit téléphone ; plus tôt si la personne s'approche du bouton.
   useEffect(() => {
-    const promise = loadAuth();
-    loading.current = promise;
-    promise.then(
-      (value) => {
-        loaded.current = value;
-      },
-      () => {},
-    );
+    const timer = window.setTimeout(() => void prepare().catch(() => {}), 1600);
+    return () => window.clearTimeout(timer);
   }, []);
 
   function start() {
@@ -90,7 +104,7 @@ export function GoogleSignIn({ label }: { label: string }) {
       let idToken: string;
       try {
         // Déjà chargé (le cas normal) : la fenêtre s'ouvre dans le geste même du clic.
-        const { sdk, auth } = loaded.current ?? (await (loading.current ?? loadAuth()));
+        const { sdk, auth } = loaded ?? (await prepare());
         const provider = new sdk.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });
         const result = await sdk.signInWithPopup(auth, provider);
@@ -114,7 +128,15 @@ export function GoogleSignIn({ label }: { label: string }) {
         ou
         <span aria-hidden="true" className="h-px flex-1 bg-line" />
       </div>
-      <Button variant="outline" size="lg" block loading={pending} onClick={start}>
+      <Button
+        variant="outline"
+        size="lg"
+        block
+        loading={pending}
+        onClick={start}
+        onPointerEnter={() => void prepare().catch(() => {})}
+        onFocus={() => void prepare().catch(() => {})}
+      >
         <GoogleMark />
         {label}
       </Button>

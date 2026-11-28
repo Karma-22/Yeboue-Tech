@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";
+import { AUTH_INTRO_SCRIPT } from "@/components/auth/auth-intro";
 import { site } from "@/config/site";
 import "./globals.css";
 
@@ -42,11 +43,19 @@ const THEME_SCRIPT = `try{if(localStorage.getItem("theme")==="dark")document.doc
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // Le script ci-dessous peut ajouter data-theme avant que React ne prenne la main.
-    <html lang="fr" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
+    // Les scripts ci-dessous peuvent ajouter data-theme et data-auth-intro avant que React ne prenne la main.
+    // data-scroll-behavior : Next coupe le défilement doux le temps d'un changement de page.
+    <html
+      lang="fr"
+      className={`${display.variable} ${sans.variable}`}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       {/* Certaines extensions du navigateur ajoutent leurs attributs à <body> (« inmaintabuse »…) : ce n'est pas une erreur du site. */}
       <body suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Ici et pas dans les pages de compte : un script n'est exécuté qu'au chargement, jamais en naviguant. */}
+        <script dangerouslySetInnerHTML={{ __html: AUTH_INTRO_SCRIPT }} />
         {children}
       </body>
     </html>

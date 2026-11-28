@@ -7,6 +7,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
+      // « server-only » refuse tout import hors du serveur Next : ici on teste justement du code serveur.
+      "server-only": path.resolve(import.meta.dirname, "test/stubs/server-only.ts"),
     },
   },
   test: {

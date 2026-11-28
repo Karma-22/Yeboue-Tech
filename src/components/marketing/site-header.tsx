@@ -51,9 +51,9 @@ export function SiteHeader({ locale, dict }: { locale: Locale; dict: Dictionary 
           <Link href="/connexion" className="hidden h-9 items-center rounded-sm px-2.5 text-sm font-semibold text-fg-muted transition-colors hover:text-fg sm:flex">
             {dict.nav.login}
           </Link>
-          <a href={cta.href} className={buttonStyles({ size: "sm" })}>
+          <Link href={cta.href} className={buttonStyles({ size: "sm" })}>
             {cta.label}
-          </a>
+          </Link>
           <MobileMenu
             links={links}
             solutions={solutions}

@@ -463,6 +463,12 @@ Pour éviter ce cas, la règle de la vidéo est appliquée : les clés ne sont q
 
 **Recommandation :** Gmail maintenant, Resend quand le domaine est acheté. Le changement se fait en un seul endroit : `src/lib/email/send.ts`.
 
+**Décision finale, le même jour : Brevo.** Sur le compte Gmail tout neuf, Google refusait de créer le mot de passe d'application (« Le paramètre que vous recherchez n'est pas disponible pour votre compte »). Brevo est gratuit jusqu'à 300 e-mails par jour, et il suffit d'une clé et d'un expéditeur vérifié. Deux choses à savoir :
+- **Sans nom de domaine**, l'expéditeur vérifié est une adresse Gmail. Brevo ne peut pas « authentifier » une adresse Gmail : il affiche donc une adresse à lui comme expéditeur. Le nom « Yéboué Tech » reste, et les réponses reviennent à l'adresse Gmail. Quelques e-mails peuvent arriver dans les indésirables tant que le domaine n'est pas acheté et authentifié dans Brevo.
+- **Le blocage des adresses IP inconnues** (Brevo → votre nom → Sécurité → IP autorisées) doit rester désactivé : les serveurs de Vercel changent d'adresse, et Brevo finirait par les refuser.
+
+Les deux réglages à mettre dans Vercel : `BREVO_API_KEY` (secret) et `BREVO_SENDER` (l'adresse vérifiée).
+
 ---
 
 ## Sources des prix

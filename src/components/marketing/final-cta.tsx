@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LogoMark } from "@/components/brand/logo";
 import { buttonStyles } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
@@ -23,9 +24,9 @@ export function FinalCta({ dict }: { dict: Dictionary }) {
           {dict.cta.text}
         </p>
         <div data-reveal className="mt-10 flex flex-wrap items-center justify-center gap-3">
-          <a href={SIGNUP_PATH} className={buttonStyles({ size: "lg" })}>
+          <Link href={SIGNUP_PATH} className={buttonStyles({ size: "lg" })}>
             {dict.cta.primary}
-          </a>
+          </Link>
           <a
             href={`tel:${site.contact.phone}`}
             className={cn(buttonStyles({ variant: "outline", size: "lg" }), "tabular-nums")}

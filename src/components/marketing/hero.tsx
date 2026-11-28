@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Viewfinder } from "@/components/brand/viewfinder";
 import { buttonStyles } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
@@ -76,9 +77,9 @@ export function Hero({ rotating, titleRest, text, assurances, primary, secondary
           </p>
 
           <div className="mt-9 flex animate-rise flex-wrap items-center gap-3 [animation-delay:240ms]">
-            <a href={primary.href} className={buttonStyles({ size: "lg" })}>
+            <Link href={primary.href} className={buttonStyles({ size: "lg" })}>
               {primary.label}
-            </a>
+            </Link>
             <a href={secondary.href} className={buttonStyles({ variant: "ghost", size: "lg" })}>
               {secondary.label}
             </a>

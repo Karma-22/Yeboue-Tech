@@ -25,7 +25,7 @@ function MarkShapes({ mono = false }: { mono?: boolean }) {
     <>
       <rect x="4" y="4" width="56" height="56" rx="16" className="fill-fg" />
       <rect x="14" y="14" width="36" height="36" rx="9" className="fill-surface" />
-      <circle cx="32" cy="32" r="9" className="fill-ember" />
+      <circle cx="32" cy="32" r="9" className="fill-ember" data-logo-plate="" />
     </>
   );
 }
@@ -61,8 +61,11 @@ export function Logo({ className, ...props }: Omit<React.ComponentProps<"svg">, 
       className={cn("h-8 w-auto shrink-0", className)}
       {...props}
     >
-      <MarkShapes />
-      <path d={WORDMARK_PATH} className="fill-fg" />
+      {/* Le symbole et le nom sont repérés pour qu'une animation puisse les prendre à part (src/components/auth/auth-motion.tsx). */}
+      <g data-logo-mark="">
+        <MarkShapes />
+      </g>
+      <path d={WORDMARK_PATH} className="fill-fg" data-logo-name="" />
     </svg>
   );
 }
