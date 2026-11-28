@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { checkCode, issueCode, RESEND_DELAY_MS } from "@/lib/auth/codes";
+import { checkGoogleToken, ensureGoogleProfile } from "@/lib/auth/google";
 import { isBadCredentials, signInAs, signInWithPassword } from "@/lib/auth/identity";
 import { endSession, getSession, startSession } from "@/lib/auth/session";
 import { PLANS } from "@/config/plans";
@@ -125,6 +126,21 @@ export async function signIn(_previous: FormState, formData: FormData): Promise<
     }
     throw error;
   }
+  await startSession(idToken);
+  redirect(await afterSignIn());
+}
+
+/**
+ * Connexion ou inscription par Google : le navigateur remet le jeton reçu de la
+ * fenêtre de Google. Pas de code à saisir ensuite : Google a déjà vérifié l'adresse.
+ */
+export async function signInWithGoogle(idToken: string): Promise<FormState> {
+  const failed: FormState = { message: "La connexion avec Google n'a pas abouti. Réessayez." };
+  if (typeof idToken !== "string" || idToken.length === 0 || idToken.length > 10_000) return failed;
+
+  const check = await checkGoogleToken(idToken);
+  if (!check.ok) return failed;
+  await ensureGoogleProfile(check.claims);
   await startSession(idToken);
   redirect(await afterSignIn());
 }

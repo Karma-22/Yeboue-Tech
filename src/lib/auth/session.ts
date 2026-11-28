@@ -7,6 +7,7 @@ import { getEstablishment, getMember } from "@/lib/db/establishments";
 import type { Establishment, Member, UserProfile } from "@/lib/db/types";
 import { createUser, getUser } from "@/lib/db/users";
 import { adminAuth } from "@/lib/firebase/admin";
+import { splitName } from "./names";
 import { can, type Action } from "./permissions";
 
 /* La session (ARCHITECTURE.md §3.3) : un cookie sécurisé, lu et vérifié par le serveur à chaque page. */
@@ -67,11 +68,9 @@ export const getCurrentUser = cache(async (): Promise<UserProfile | null> => {
 async function restoreProfile(session: Session): Promise<UserProfile | null> {
   try {
     const record = await adminAuth().getUser(session.userId);
-    const [firstName = "", ...rest] = (record.displayName ?? "").trim().split(/s+/);
     const profile: UserProfile = {
       id: record.uid,
-      firstName,
-      lastName: rest.join(" "),
+      ...splitName(record.displayName),
       email: record.email ?? session.email,
       phone: "",
       establishmentIds: [],

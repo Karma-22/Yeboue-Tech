@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db, one } from "./core";
+import { assertWritable, db, one } from "./core";
 import type { UserProfile } from "./types";
 
 const users = () => db().collection("users");
@@ -10,6 +10,7 @@ export async function getUser(id: string): Promise<UserProfile | null> {
 }
 
 export async function createUser(profile: UserProfile): Promise<void> {
+  await assertWritable();
   const { id, ...data } = profile;
   await users().doc(id).set(data);
 }
@@ -18,6 +19,7 @@ export async function updateUser(
   id: string,
   patch: Partial<Pick<UserProfile, "firstName" | "lastName" | "phone">>,
 ): Promise<void> {
+  await assertWritable();
   await users().doc(id).update(patch);
 }
 

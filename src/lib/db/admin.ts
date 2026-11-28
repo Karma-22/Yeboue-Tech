@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import { db, many, one } from "./core";
+import { assertWritable, db, many, one } from "./core";
 import type { AdminLog, Invitation, Payment, Role } from "./types";
 
 /* Invitations d'équipe, paiements et journal de l'administration. */
@@ -18,6 +18,7 @@ export async function createInvitation(input: {
   role: Exclude<Role, "owner">;
   email: string;
 }): Promise<Invitation> {
+  await assertWritable();
   // Le code est long et tiré au hasard : il ne se devine pas.
   const code = randomBytes(18).toString("base64url");
   const data = { ...input, expiresAt: Date.now() + WEEK, usedAt: null };
@@ -39,14 +40,17 @@ export async function listInvitations(establishmentId: string): Promise<Invitati
 }
 
 export async function markInvitationUsed(code: string): Promise<void> {
+  await assertWritable();
   await invitations().doc(code).update({ usedAt: Date.now() });
 }
 
 export async function deleteInvitation(code: string): Promise<void> {
+  await assertWritable();
   await invitations().doc(code).delete();
 }
 
 export async function recordPayment(payment: Omit<Payment, "id" | "createdAt">): Promise<Payment> {
+  await assertWritable();
   const data = { ...payment, createdAt: Date.now() };
   const ref = await payments().add(data);
   return { ...data, id: ref.id };
@@ -67,6 +71,7 @@ export async function getPayment(id: string): Promise<Payment | null> {
 
 /** Inscrit une action d'administration au journal. Rien ne s'y efface. */
 export async function logAdminAction(entry: Omit<AdminLog, "id" | "createdAt">): Promise<void> {
+  await assertWritable();
   await adminLogs().add({ ...entry, createdAt: Date.now() });
 }
 

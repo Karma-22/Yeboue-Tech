@@ -241,6 +241,230 @@ Chaque modèle a sa mise en page, ses polices et ses animations. La couleur choi
 
 ---
 
+## I. Ce que disent les trois débats, et ce qu'on en fait (21 novembre 2026)
+
+Fichiers lus : [Transcription debat yeboue tech.md](Transcription%20debat%20yeboue%20tech.md), [debat-architecture-next.md](debat-architecture-next.md) et [ttp.md](ttp.md). Chaque critique a été vérifiée dans le code avant d'être retenue ou écartée.
+
+### I.1 Firebase ou PostgreSQL ?
+
+**Verdict : on garde Firebase.**
+
+- **Tout est construit et testé sur Firestore** : comptes, menus, 17 modèles, commandes en direct, administration. Passer à PostgreSQL voudrait dire réécrire l'accès aux données, les règles de sécurité, le temps réel et les tests, soit plusieurs semaines sans gagner un seul client.
+- **Vous maîtrisez Firebase**, vous ne voulez pas de Supabase, et PostgreSQL demande un service de plus à administrer, ainsi qu'un temps réel des commandes à reconstruire.
+- **Le coût reste faible à votre échelle.** Firestore offre un quota gratuit chaque jour (de l'ordre de 50 000 lectures et 20 000 écritures, à vérifier au lancement). La page d'un établissement est gardée en cache : elle ne relit la base qu'après une modification du menu.
+
+Plusieurs critiques des débats reposent sur des erreurs :
+
+| Ce que dit le débat | Ce qui est vrai dans le code |
+|---|---|
+| « La donnée brute est perdue dans les compteurs du jour » | Faux. Chaque commande est gardée en entier : lignes, prix copiés, heures. Les compteurs ne sont qu'un résumé ; tout peut être recalculé plus tard. |
+| « Une rupture de stock vide le cache de toute la plateforme » | Faux. Chaque établissement a son propre cache. Une rupture chez Ali ne vide que la page d'Ali. Le pire cas, des dizaines de clients qui scannent dans la même seconde, coûte quelques milliers de lectures, soit moins d'un centime. |
+| « Un filtre oublié et un maquis voit les chiffres de tous les autres » | Les données de chaque établissement sont rangées dans son propre dossier de la base. Pour lire des commandes, il faut nommer l'établissement : on ne peut pas « oublier le filtre » comme dans une grande table commune. Le navigateur, lui, ne peut lire que les commandes, et les règles de Firestore le vérifient. Avec PostgreSQL aussi, un serveur connecté en administrateur passe outre la protection par ligne : le risque est le même. |
+
+**Ce qui me ferait changer d'avis :** le jour où des gérants demanderont des analyses lourdes (ventes croisées sur plusieurs mois, stock, comptabilité). Il suffira alors de **copier** les commandes vers un outil d'analyse (BigQuery, par l'extension officielle de Firebase, ou une base PostgreSQL réservée à la lecture), sans toucher au reste. La règle « seul `lib/db` parle à Firestore » rend ce changement possible.
+
+### I.2 Les critiques justes, et la réponse
+
+| Critique | Ce qui est vrai | Ce qu'on fait |
+|---|---|---|
+| **Le nom de domaine n'est pas acheté** | C'est le point le plus grave des trois débats. Si quelqu'un d'autre achète l'adresse, tous les QR posés sur les tables mènent chez lui. | L'acheter maintenant (`yebouetech.com` et, si possible, `.ci`), avec renouvellement automatique et plusieurs années payées d'avance. Il débloque aussi l'envoi des e-mails. |
+| **Le paiement arrive à la main sur votre numéro** | Vous devenez le goulot : si vous dormez, rien ne se débloque. Le menu n'est pas coupé au bout de 5 jours (après les 5 jours de grâce, il reste visible pendant 30 jours), mais la commande, elle, est désactivée. | **Tout de suite :** quand le gérant saisit sa référence Wave ou Orange Money, l'abonnement est prolongé de 48 heures automatiquement, et vous confirmez ensuite. **Ensuite :** paiement automatique avec notification. GeniusPay est en liste d'attente ; comparer aussi CinetPay, PayDunya et l'API de Wave pour les entreprises (frais, documents exigés, compte marchand, tout est à vérifier). Le code ne change qu'à un seul endroit. |
+| **Le temps réel est fragile en 3G** | En partie vrai. Si la tablette de la cuisine perd le réseau, Firestore garde la dernière liste et se reconnecte en silence : l'écran ne dit pas qu'il n'est plus à jour. | On garde Firestore, et on ajoute un bandeau rouge « Connexion perdue » (Firestore indique quand ses données viennent de la mémoire du téléphone), plus une vérification par le serveur toutes les minutes, en secours. |
+| **Une commande qui n'arrive pas** | Si l'envoi d'une commande à table échoue, le client ne voit qu'un message d'erreur. | Proposer alors « Envoyer par WhatsApp », avec le panier déjà écrit. Le débat croyait que ce secours existait ; il n'existe que pour l'offre Menu. |
+| **80 modèles à maintenir** | Le risque, c'est votre temps, pas le code : le panier, la fiche article et le suivi de commande sont déjà communs. | S'arrêter à 17 modèles pour le lancement. Toute nouvelle information à afficher partout (allergènes, par exemple) passe par une pièce commune que chaque modèle place. Avant d'en ajouter d'autres : une page d'essai qui montre chaque modèle avec un menu difficile (noms très longs, pas de photo, beaucoup d'étiquettes, lignes sans prix). |
+| **Le site au style néon** | C'était l'ancien site. Il est rangé dans `ancien-site/` et l'application ne le sert plus. | Vérifier qu'aucune ancienne adresse (GitHub Pages par exemple) ne l'affiche encore. |
+| **Tout dans une seule application** | Une mauvaise mise à jour peut casser tous les menus d'un coup. En revanche, sur Vercel, chaque page tourne à part : un bug dans l'administration ne fait pas tomber les menus. | On garde une seule application. On teste avant chaque mise en ligne, on sait revenir à la version précédente en un clic sur Vercel, et on reçoit une alerte si le site tombe (voir I.3). |
+| **Les gérants ne possèdent pas leur adresse** | Leur lien dépend de votre domaine. | L'écrire dans les conditions de vente : l'adresse d'un établissement ne change jamais. Plus tard, en option payante : leur propre nom de domaine. |
+
+### I.3 Les failles que les débats n'ont pas vues
+
+| Faille | Ce qu'on fait |
+|---|---|
+| Le frein contre les abus (nombre d'envois par appareil) est compté dans la mémoire de chaque serveur. Sur Vercel, les serveurs apparaissent et disparaissent sans arrêt : ce frein ne retient presque rien. | Le remplacer par un compteur partagé (par exemple Upstash, gratuit pour démarrer, à vérifier) ou par les règles de limitation de Vercel. |
+| Aucune sauvegarde de la base n'est prévue. | **Fait le 22 novembre** : sauvegarde chiffrée chaque nuit par GitHub, et alarme qui verrouille la base si des données disparaissent (section J). Plus tard, avec le forfait Blaze : les sauvegardes gérées de Firestore. |
+| Personne n'est prévenu si le site tombe à 21 h un samedi. | Une surveillance gratuite (UptimeRobot ou Better Stack) qui ouvre `/api/health` et une page de démonstration toutes les 5 minutes et vous prévient, plus Sentry (offre gratuite) pour voir les erreurs. |
+| La mise en ligne sur Vercel est encore en réglage (derniers commits : l'erreur de `firebase-admin`). | Vérifier qu'elle fonctionne de bout en bout. |
+| L'offre gratuite de Vercel interdit l'usage commercial. | Passer à l'offre Pro (environ 20 $ par mois) à l'ouverture, ou héberger chez Firebase App Hosting. |
+
+### I.4 Ce qu'on fait, dans l'ordre
+
+1. **Acheter le nom de domaine.** *(vous)*
+2. **Créer le vrai projet Firebase** : forfait à l'usage, alerte de budget, sauvegardes. *(vous, puis moi pour le réglage)*
+3. **Mettre en ligne sur Vercel** avec le domaine, et réparer le déploiement. *(moi)*
+4. **Brancher les e-mails** (Resend, qui demande le domaine). *(vous ouvrez le compte, je le branche)*
+5. **La fiabilité** : bandeau « Connexion perdue », secours WhatsApp, activation provisoire de 48 h, frein partagé contre les abus, surveillance. *(moi)*
+6. **Les pages légales**, dès que le statut de l'entreprise existe.
+7. **5 à 10 établissements pilotes**, gratuits pendant 3 mois contre leurs retours.
+8. **Le paiement automatique**, dès qu'un prestataire accepte votre compte.
+9. **Seulement ensuite**, les modèles 18 et suivants, choisis selon ce que demandent les pilotes.
+
+### I.5 Ce qu'on ne fait pas
+
+- Pas de passage à PostgreSQL maintenant.
+- Pas de découpage en plusieurs applications ou serveurs.
+- Pas de nouveaux modèles avant les premiers clients.
+- Pas de remplacement du temps réel par un simple rafraîchissement : le rafraîchissement ne sert que de secours.
+- Pas un seul QR Code imprimé avant l'achat du domaine.
+
+### I.6 Les outils
+
+| Besoin | Outil | État | Coût |
+|---|---|---|---|
+| L'application | Next.js, React, TypeScript, Tailwind, GSAP, Motion | En place | Gratuit |
+| Données, comptes, photos | Firebase (Firestore, Auth, Storage) | En place ; vrai projet à créer | Gratuit sous le quota ; carte bancaire exigée |
+| Hébergement | Vercel | En réglage | Environ 20 $ par mois pour un usage commercial |
+| Adresse | Nom de domaine | **À acheter** | Environ 10 à 20 $ par an pour un `.com` ; `.ci` à vérifier |
+| E-mails | Resend | Code prêt | Offre gratuite pour démarrer (à vérifier) |
+| Paiement automatique | GeniusPay, ou CinetPay, PayDunya, Wave | À choisir | Un pourcentage par paiement |
+| Frein contre les abus | Compteur partagé (Upstash) ou Vercel | À ajouter | Gratuit pour démarrer |
+| Sauvegardes | Chaque nuit par GitHub, chiffrées (section J) ; plus tard, sauvegardes gérées de Firestore | Code fait, secrets à régler | Gratuit |
+| Alarme de la base | GitHub toutes les 5 minutes, alerte Telegram ou WhatsApp (section J) | Code fait, secrets à régler | Gratuit |
+| Surveillance | UptimeRobot ou Better Stack, et Sentry | À ajouter | Gratuit |
+| Analyses lourdes | BigQuery | Plus tard, si les gérants le demandent | — |
+
+---
+
+## J. La sécurité tirée des trois vidéos TikTok (22 novembre 2026)
+
+### J.1 Ce que disent les vidéos
+
+| Vidéo | Ce qu'elle dit | Comment je l'ai lue |
+|---|---|---|
+| **1.** @rilayc0de, 77 s : « Ton app vibecodée marche avec 1 utilisateur… mais avec 100 000 ? » | Quatre briques pour tenir la foule : un répartiteur de charge, un gestionnaire de connexions à la base, Redis (une mémoire rapide pour les données les plus demandées) et un CDN (des serveurs proches des visiteurs). | Paroles et images |
+| **2.** @dev_dson, 62 s : « Ne laisse jamais ta base sans sauvegarde automatique » | Chaque nuit, une tâche GitHub copie la base et la chiffre. L'adresse de la base et le mot de passe vont dans les secrets de GitHub, jamais dans le code. Chaque copie est gardée 30 jours. L'étape que tout le monde oublie : savoir restaurer (télécharger, déchiffrer, recharger). « Une sauvegarde que tu ne sais pas restaurer ne sert à rien. » | Paroles et images |
+| **3.** @dev_dson, 66 s : « Si quelqu'un vide ta base cette nuit, tu ne le sauras qu'au réveil » | Une alarme compte les lignes de la base toutes les 5 minutes. Si ça chute, elle fige la base (plus rien ne s'efface) et un messager envoie un message sur Telegram ou WhatsApp, plus un appel si l'application est très sensible. Ensuite on restaure. GitHub peut avoir quelques minutes de retard. | Sa description complète seulement : TikTok a bloqué le téléchargement de cette vidéo-là |
+
+Les vidéos 2 et 3 parlent de Supabase et Neon (des bases PostgreSQL). Tout a été adapté à Firestore.
+
+### J.2 La vidéo 1 : déjà couverte par Vercel et Firebase
+
+| Brique de la vidéo | Chez Yéboué Tech |
+|---|---|
+| Répartiteur de charge | Vercel le fait tout seul : il ajoute des serveurs quand la foule arrive. |
+| Gestionnaire de connexions | Inutile : Firestore ne fonctionne pas par connexions comme PostgreSQL, et Google absorbe la charge. C'est un argument de plus pour garder Firebase (I.1). |
+| Redis | La page de chaque établissement est déjà gardée en mémoire : elle ne relit la base qu'après une modification du menu. |
+| CDN | Vercel sert déjà les images, les styles et les scripts depuis des serveurs proches des visiteurs. |
+
+Le seul manque est le frein partagé contre les abus (I.3), qui peut justement utiliser un Redis (Upstash). Il est prévu à l'étape « fiabilité ».
+
+### J.3 La vidéo 2 : une sauvegarde chiffrée chaque nuit (fait)
+
+- **Chaque nuit vers 2 h 17**, GitHub lance la sauvegarde. Elle lit tous les documents de la base et la liste des comptes, les compresse, puis les chiffre avec votre mot de passe des sauvegardes.
+- **Elle relit tout de suite le fichier**, pour prouver qu'il s'ouvre, puis le range **30 jours** dans l'onglet Actions du dépôt GitHub.
+- **Le dépôt est public.** Le fichier est donc chiffré : sans le mot de passe, personne ne peut le lire, et toute modification du fichier se voit. Le journal de la tâche n'affiche aucun chiffre.
+- **Restaurer** se fait en une commande. On essaie d'abord sur les émulateurs, sans risque, puis sur le vrai projet (J.6).
+
+**Ce qui n'est pas sauvegardé :**
+- Les photos : elles sont dans Firebase Storage, à traiter avec le forfait Blaze.
+- Les mots de passe des comptes : Firebase ne les donne pas. Après une restauration des comptes, chacun passe par « Mot de passe oublié ».
+- Les codes envoyés par e-mail : ils ne vivent que 10 minutes.
+
+**La limite.** Lire toute la base coûte une lecture par document, et l'offre gratuite en donne 50 000 par jour. Au-delà de 40 000 documents, la sauvegarde s'arrête et le dit, plutôt que de bloquer le site jusqu'au lendemain. Il faudra alors passer au forfait Blaze et activer :
+- les **sauvegardes gérées de Firestore**, payées au volume gardé et non à la lecture ;
+- la **récupération à un instant donné**, qui permet de revenir jusqu'à 7 jours en arrière, à la minute près. C'est l'équivalent du « Neon 6 heures » de la vidéo.
+
+### J.4 La vidéo 3 : une alarme toutes les 5 minutes (fait)
+
+1. GitHub appelle le site toutes les 5 minutes, à l'adresse `/api/surveillance`, avec un secret. Sans ce secret, l'adresse répond « introuvable ».
+2. Le site compte les documents de 13 collections et compare au comptage d'avant :
+   - **Ce que le site n'efface jamais** (établissements, comptes, commandes, avis, paiements, statistiques, adresses de pages, journal d'administration) : la moindre baisse déclenche l'alarme.
+   - **Ce que les gérants effacent au quotidien** (plats, catégories, salles, tables, membres d'équipe) : l'alarme ne se déclenche que si plus de 50 documents disparaissent d'un coup, ou 30 % sur une grosse base.
+3. Si ça chute, le site :
+   - **verrouille la base d'abord** : plus rien ne s'écrit ni ne s'efface depuis le site. Les menus restent visibles. À table, le client lit : « Les commandes en ligne sont suspendues un instant. Appelez un serveur pour commander. » ;
+   - **vous prévient ensuite** sur Telegram, et sur WhatsApp si vous l'avez réglé ;
+   - **fait échouer la tâche GitHub**, qui vous envoie aussi un e-mail.
+4. **En plus :** si le site ne répond plus, la tâche échoue aussi, et vous recevez l'e-mail. Cela couvre une partie de la surveillance prévue en I.3.
+
+**L'appel téléphonique** n'est pas mis : la vidéo le réserve aux applications très sensibles, et un menu de restaurant ne l'est pas. Il s'ajoute facilement plus tard.
+
+**Le coût** : environ 13 lectures par passage tant que la base est petite (une lecture par tranche de 1 000 documents), soit environ 3 700 lectures par jour sur les 50 000 gratuites.
+
+**La limite.** Le verrou arrête tout ce qui passe par le site. Si quelqu'un volait la clé secrète de Firebase, il pourrait effacer sans passer par le site. L'alarme le verrait quand même, et vous préviendrait, mais le verrou ne l'arrêterait pas. Dans ce cas :
+1. Supprimer la clé : console Google Cloud, « Comptes de service », « Clés ».
+2. En créer une nouvelle, et la mettre dans Vercel et dans GitHub.
+3. Restaurer (J.6).
+
+Pour éviter ce cas, la règle de la vidéo est appliquée : les clés ne sont que dans les secrets de Vercel et de GitHub, jamais dans le code. J'ai vérifié tout l'historique du dépôt : aucune clé n'y a jamais été publiée.
+
+### J.5 Ce que vous devez régler, une fois le vrai projet Firebase créé
+
+1. **Deux secrets.** Dans le terminal de VS Code, tapez `npm run secret` deux fois. Le premier résultat sera `SURVEILLANCE_SECRET`, le second `BACKUP_PASSPHRASE`.
+   - Gardez `BACKUP_PASSPHRASE` aussi **hors de l'ordinateur** (sur papier, bien rangé) : sans lui, aucune sauvegarde ne s'ouvre.
+   - Ne m'envoyez jamais ces secrets dans la conversation.
+2. **Le robot Telegram.**
+   1. Dans Telegram, écrivez à **@BotFather**, envoyez `/newbot` et choisissez un nom. Il vous donne un jeton : c'est `TELEGRAM_BOT_TOKEN`.
+   2. Écrivez « bonjour » à votre nouveau robot.
+   3. Ouvrez dans le navigateur `https://api.telegram.org/bot<JETON>/getUpdates`, en remplaçant `<JETON>` par votre jeton. Le nombre qui suit `"chat":{"id":` est `TELEGRAM_CHAT_ID`.
+   4. **WhatsApp, si vous le voulez en plus :** suivez la page WhatsApp de callmebot.com. Vous envoyez un message d'activation depuis votre WhatsApp, et vous recevez une clé.
+3. **Vercel**, dans Settings puis Environment Variables : ajoutez `SURVEILLANCE_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` et, si vous avez choisi WhatsApp, `CALLMEBOT_WHATSAPP_PHONE` et `CALLMEBOT_WHATSAPP_APIKEY`. Puis faites « Redeploy ».
+4. **GitHub**, dans le dépôt : Settings, « Secrets and variables », Actions, puis « New repository secret ». Créez :
+   - `FIREBASE_SERVICE_ACCOUNT` : ouvrez le fichier `.json` de la clé avec le Bloc-notes, copiez **tout**, et collez ;
+   - `BACKUP_PASSPHRASE` ;
+   - `SURVEILLANCE_SECRET`, le même que dans Vercel.
+5. **Essayer.** Dans l'onglet Actions de GitHub, ouvrez « Sauvegarde de la base » et cliquez « Run workflow ». Faites de même avec « Alarme de la base ». Les deux doivent passer au vert.
+6. **Protéger la base contre la suppression.** Je l'active après votre `firebase login`, en une commande : elle empêche d'effacer toute la base d'un clic.
+7. **Une fois par mois, 5 minutes**, pour être sûr que les sauvegardes servent vraiment :
+   1. Dans l'onglet Actions, ouvrez la dernière « Sauvegarde de la base », téléchargez le fichier sous « Artifacts » et dézippez-le.
+   2. Rechargez-le dans les émulateurs : `npm run restauration -- chemin\du\fichier.ytsv`.
+   Une sauvegarde jamais essayée ne vaut rien : c'est l'étape oubliée de la vidéo 2.
+
+**À savoir.** GitHub met en pause les tâches programmées d'un dépôt public après 60 jours sans aucun changement dans le dépôt. Il prévient par e-mail avant ; il suffit alors de cliquer « Enable workflow ».
+
+### J.6 Si l'alarme sonne
+
+1. **Pas de panique** : les menus restent en ligne.
+2. **Voir ce qui a disparu** : `npm run verrou -- --prod` affiche la raison, et les chiffres juste avant la chute.
+3. **Chercher la cause** : dans la console Firebase, regardez ce qui manque ; dans Vercel, ouvrez les Logs.
+4. **Si une clé a pu fuir**, supprimez-la d'abord (J.4).
+5. **Vérifier la dernière sauvegarde.** Téléchargez-la, puis :
+   - `npm run sauvegarde -- --verifier fichier.ytsv` vérifie qu'elle s'ouvre ;
+   - `npm run restauration -- fichier.ytsv` l'essaie dans les émulateurs.
+6. **Recharger dans le vrai projet** : `npm run restauration -- fichier.ytsv --prod --oui`. Ajoutez `--comptes` si des comptes ont disparu.
+7. **Lever le verrou** : `npm run verrou -- --lever --prod`.
+
+**Ce qui peut se perdre** : ce qui a été créé entre la dernière sauvegarde, de la nuit, et la chute. Avec la récupération à un instant donné (forfait Blaze, J.3), on remonte à la minute près.
+
+**Si c'est une fausse alerte**, par exemple si vous avez vous-même effacé des données dans la console : lever le verrou suffit.
+
+### J.7 Les fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `.github/workflows/sauvegarde.yml` | La sauvegarde de chaque nuit, gardée 30 jours |
+| `.github/workflows/alarme.yml` | L'alarme toutes les 5 minutes |
+| `scripts/sauvegarde.mjs`, `scripts/restauration.mjs`, `scripts/verrou.mjs` | Sauvegarder, restaurer, poser ou lever le verrou (`npm run sauvegarde`, `npm run restauration`, `npm run verrou`) |
+| `scripts/lib/archive.mjs` | Le format et le chiffrement des sauvegardes (AES-256-GCM) |
+| `src/app/api/surveillance/route.ts` | L'adresse que GitHub appelle |
+| `src/lib/security/` | Les règles de l'alarme et l'envoi des alertes |
+| `src/lib/db/core.ts`, `src/lib/db/system.ts` | Le verrou, que chaque fonction d'écriture vérifie, et les comptages |
+| `src/lib/db/lock.test.ts` | Un test qui échoue si une future fonction d'écriture oublie le verrou |
+| `src/lib/db/alarm.emulator.test.ts` | L'alarme essayée de bout en bout sur les émulateurs |
+
+---
+
+## K. Les codes par e-mail : Firebase seul, ou un service d'envoi ? (28 novembre 2026)
+
+**La question :** faut-il passer par un service tiers pour envoyer les codes de vérification (inscription, mot de passe oublié), ou Firebase peut-il les envoyer lui-même ?
+
+**Ce que Firebase sait envoyer seul, gratuitement :**
+- un e-mail avec un **lien** à cliquer (vérifier l'adresse, changer le mot de passe, se connecter sans mot de passe) ;
+- pas de **code à 6 chiffres** ;
+- un e-mail presque sans mise en page : on change l'objet, le nom de l'expéditeur et quelques phrases, mais **ni logo, ni animation, ni notre modèle HTML** ;
+- un expéditeur du genre `noreply@yeboue-tech.firebaseapp.com`, qui finit souvent dans les indésirables.
+
+**Ce que Firebase envoie avec un code, mais pas par e-mail :** le code par **SMS**. Il est payant à chaque envoi, et exige le forfait Blaze avec une carte bancaire.
+
+**Conclusion :** pour garder le code à 6 chiffres, la page `/verification` et un e-mail aux couleurs de Yéboué Tech, il faut un service d'envoi. Firebase ne le remplace pas.
+
+| Service | Coût | Ce qu'il faut | Quand |
+|---|---|---|---|
+| **Gmail** (mot de passe d'application) | Gratuit, environ 500 e-mails par jour | Une adresse Gmail avec la validation en deux étapes | Tout de suite, sans nom de domaine |
+| **Resend** (prévu dans le code) | Gratuit jusqu'à 3 000 e-mails par mois | Un nom de domaine vérifié | Dès que le domaine est acheté |
+
+**Recommandation :** Gmail maintenant, Resend quand le domaine est acheté. Le changement se fait en un seul endroit : `src/lib/email/send.ts`.
+
+---
+
 ## Sources des prix
 
 - MenuPro : https://menupro.ci/

@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { CollectionReference } from "firebase-admin/firestore";
-import { db, many, one } from "./core";
+import { assertWritable, db, many, one } from "./core";
 import type { Category, Item, ItemPhoto } from "./types";
 
 const establishment = (id: string) => db().collection("establishments").doc(id);
@@ -28,6 +28,7 @@ export async function getMenu(establishmentId: string): Promise<Menu> {
 /* ——— Catégories ——— */
 
 export async function createCategory(establishmentId: string, name: string, nameEn = ""): Promise<Category> {
+  await assertWritable();
   // La date sert de position : une nouvelle catégorie arrive en dernier.
   const data: CategoryData = { name, nameEn, position: Date.now(), visible: true };
   const ref = await categories(establishmentId).add(data);
@@ -39,11 +40,13 @@ export async function updateCategory(
   categoryId: string,
   patch: Partial<CategoryData>,
 ): Promise<void> {
+  await assertWritable();
   await categories(establishmentId).doc(categoryId).update(patch);
 }
 
 /** Supprime une catégorie et tous ses articles. */
 export async function deleteCategory(establishmentId: string, categoryId: string): Promise<void> {
+  await assertWritable();
   const inside = await items(establishmentId).where("categoryId", "==", categoryId).get();
   const batch = db().batch();
   inside.docs.forEach((doc) => batch.delete(doc.ref));
@@ -61,6 +64,7 @@ export async function createItem(
   establishmentId: string,
   input: Omit<ItemData, "position" | "available">,
 ): Promise<Item> {
+  await assertWritable();
   const data: ItemData = { ...input, available: true, position: Date.now() };
   const ref = await items(establishmentId).add(data);
   return { ...data, id: ref.id };
@@ -71,10 +75,12 @@ export async function updateItem(
   itemId: string,
   patch: Partial<ItemData>,
 ): Promise<void> {
+  await assertWritable();
   await items(establishmentId).doc(itemId).update(patch);
 }
 
 export async function deleteItem(establishmentId: string, itemId: string): Promise<void> {
+  await assertWritable();
   await items(establishmentId).doc(itemId).delete();
 }
 
@@ -98,11 +104,13 @@ async function swap(
 }
 
 export async function moveCategory(establishmentId: string, categoryId: string, direction: -1 | 1) {
+  await assertWritable();
   const { categories: ordered } = await getMenu(establishmentId);
   await swap(categories(establishmentId), ordered, categoryId, direction);
 }
 
 export async function moveItem(establishmentId: string, itemId: string, direction: -1 | 1) {
+  await assertWritable();
   const { items: all } = await getMenu(establishmentId);
   const item = all.find((entry) => entry.id === itemId);
   if (!item) return;
@@ -118,6 +126,7 @@ export async function seedMenu(
     items: { name: string; description: string; price: number | null; note?: string; photo?: ItemPhoto | null; available?: boolean }[];
   }[],
 ): Promise<void> {
+  await assertWritable();
   const batch = db().batch();
   let position = Date.now();
   for (const group of sample) {

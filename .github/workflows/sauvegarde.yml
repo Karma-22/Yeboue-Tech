@@ -1,0 +1,73 @@
+# Sauvegarde chiffrée de la base, chaque nuit (REPONSES.md, section J).
+#
+# Secrets à créer dans GitHub (Settings → Secrets and variables → Actions) :
+#   FIREBASE_SERVICE_ACCOUNT   le contenu entier du fichier de clé .json de Firebase
+#   BACKUP_PASSPHRASE          le mot de passe des sauvegardes (« npm run secret »)
+# Tant qu'ils manquent, la tâche ne fait rien et ne signale pas d'erreur.
+#
+# Chaque sauvegarde est gardée 30 jours dans l'onglet Actions du dépôt.
+# Le dépôt est public : le fichier est chiffré, et le journal n'affiche aucun chiffre.
+
+name: Sauvegarde de la base
+
+on:
+  schedule:
+    # Chaque nuit vers 2 h 17 à Abidjan (heure UTC). GitHub peut avoir quelques minutes de retard.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sauvegarde
+  cancel-in-progress: false
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Vérifier que les secrets sont réglés
+        id: pret
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::notice::Sauvegarde pas encore réglée : il manque FIREBASE_SERVICE_ACCOUNT ou BACKUP_PASSPHRASE."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.pret.outputs.ok == 'true'
+        with:
+          # La tâche n'a rien à envoyer au dépôt : elle ne garde pas d'accès en écriture.
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: steps.pret.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer le nécessaire
+        if: steps.pret.outputs.ok == 'true'
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: Sauvegarder, chiffrer et relire
+        if: steps.pret.outputs.ok == 'true'
+        run: node scripts/sauvegarde.mjs --prod --dossier sauvegarde-du-jour
+
+      - name: Ranger la sauvegarde pour 30 jours
+        if: steps.pret.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-${{ github.run_number }}
+          path: sauvegarde-du-jour/
+          retention-days: 30
+          if-no-files-found: error
+          # Déjà compressé et chiffré : inutile de recompresser.
+          compression-level: 0

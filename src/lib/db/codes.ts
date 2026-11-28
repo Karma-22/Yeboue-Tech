@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db } from "./core";
+import { assertWritable, db } from "./core";
 
 /* Les codes à 6 chiffres envoyés par e-mail (ARCHITECTURE.md §3.1 bis). On n'enregistre que leur empreinte. */
 
@@ -27,13 +27,16 @@ export async function getCode(userId: string, purpose: CodePurpose): Promise<Sto
 }
 
 export async function saveCode(userId: string, purpose: CodePurpose, code: StoredCode): Promise<void> {
+  await assertWritable();
   await codes().doc(key(userId, purpose)).set(code);
 }
 
 export async function countAttempt(userId: string, purpose: CodePurpose, attempts: number): Promise<void> {
+  await assertWritable();
   await codes().doc(key(userId, purpose)).update({ attempts });
 }
 
 export async function deleteCode(userId: string, purpose: CodePurpose): Promise<void> {
+  await assertWritable();
   await codes().doc(key(userId, purpose)).delete();
 }

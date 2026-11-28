@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import type { PlaceOrderResult } from "@/components/public/menu-shell";
+import { isLockedError } from "@/lib/db/core";
 import { getMenu } from "@/lib/db/menu";
 import { createOrder, createReview, getOrder, getReviewOf } from "@/lib/db/orders";
 import { buildOrderLines, MAX_LINES, MAX_QUANTITY, type CartError } from "@/lib/orders/rules";
@@ -10,6 +11,9 @@ import { publicView } from "@/lib/public/view";
 import { allow, clientKey } from "@/lib/utils/rate-limit";
 
 /* Ce que les clients d'un établissement peuvent faire sans compte : commander et laisser un avis. */
+
+/** Quand l'alarme a verrouillé la base (REPONSES.md, section J), la carte reste lisible mais rien ne s'enregistre. */
+const LOCKED_MESSAGE = "Les commandes en ligne sont suspendues un instant. Appelez un serveur pour commander.";
 
 const cartSchema = z
   .array(z.object({ itemId: z.string().min(1).max(64), quantity: z.number().int().min(1).max(MAX_QUANTITY) }))
@@ -65,15 +69,20 @@ export async function placeOrder(
     return { ok: false, message: cartMessage(built.error, name) };
   }
 
-  const order = await createOrder({
-    establishmentId: establishment.id,
-    tableId: table.id,
-    tableLabel: table.label,
-    lines: built.lines,
-    total: built.total,
-    note: typeof note === "string" ? note.trim().slice(0, 200) : "",
-  });
-  return { ok: true, orderId: order.id };
+  try {
+    const order = await createOrder({
+      establishmentId: establishment.id,
+      tableId: table.id,
+      tableLabel: table.label,
+      lines: built.lines,
+      total: built.total,
+      note: typeof note === "string" ? note.trim().slice(0, 200) : "",
+    });
+    return { ok: true, orderId: order.id };
+  } catch (error) {
+    if (isLockedError(error)) return { ok: false, message: LOCKED_MESSAGE };
+    throw error;
+  }
 }
 
 const reviewSchema = z.object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().max(500) });
@@ -97,6 +106,11 @@ export async function sendReview(
   if (!order || order.status !== "served") return { ok: false, message: "Vous pourrez donner votre avis une fois servi." };
   if (await getReviewOf(page.establishment.id, orderId)) return { ok: false, message: "Votre avis est déjà enregistré. Merci !" };
 
-  await createReview(page.establishment.id, { ...parsed.data, orderId });
+  try {
+    await createReview(page.establishment.id, { ...parsed.data, orderId });
+  } catch (error) {
+    if (isLockedError(error)) return { ok: false, message: "Les avis sont suspendus un instant. Réessayez plus tard." };
+    throw error;
+  }
   return { ok: true, message: "Merci pour votre avis." };
 }

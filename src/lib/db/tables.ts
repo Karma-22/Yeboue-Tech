@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db, many } from "./core";
+import { assertWritable, db, many } from "./core";
 import type { Table, Zone } from "./types";
 
 const establishment = (id: string) => db().collection("establishments").doc(id);
@@ -40,6 +40,7 @@ export async function createZone(
   count: number,
   unit: string,
 ): Promise<void> {
+  await assertWritable();
   const existing = await tables(establishmentId).orderBy("number", "desc").limit(1).get();
   const start = existing.empty ? 0 : (existing.docs[0].data() as Table).number;
   const zoneRef = zones(establishmentId).doc();
@@ -54,6 +55,7 @@ export async function createZone(
 
 /** Supprime une zone et ses tables. Leurs QR Codes cessent alors de fonctionner. */
 export async function deleteZone(establishmentId: string, zoneId: string): Promise<void> {
+  await assertWritable();
   const inside = await tables(establishmentId).where("zoneId", "==", zoneId).get();
   const batch = db().batch();
   inside.docs.forEach((doc) => batch.delete(doc.ref));

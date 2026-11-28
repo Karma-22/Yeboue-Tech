@@ -43,6 +43,10 @@ yarn-error.log*
 # outils locaux (Java portable pour les émulateurs)
 /.tools/
 
+# sauvegardes de la base : chiffrées, mais jamais dans le dépôt (REPONSES.md, section J)
+/sauvegardes/
+*.ytsv
+
 # vercel
 .vercel
 

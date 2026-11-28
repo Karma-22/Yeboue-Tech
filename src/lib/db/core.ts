@@ -12,6 +12,46 @@ export function db(): Firestore {
   return adminDb();
 }
 
+/*
+ * Le verrou de la base (REPONSES.md, section J). Quand l'alarme voit des données
+ * disparaître, elle pose `system/lock` : à partir de là, plus rien ne s'écrit ni
+ * ne s'efface depuis le site, mais tout reste lisible (les menus restent en ligne).
+ * Chaque fonction de ce dossier qui écrit commence par `assertWritable()` ;
+ * un test vérifie qu'aucune n'est oubliée.
+ */
+
+export const LOCK_PATH = { collection: "system", doc: "lock" } as const;
+
+/** Le verrou n'est relu qu'une fois toutes les 5 secondes par serveur, pour ne pas ralentir chaque écriture. */
+const LOCK_CHECK_EVERY_MS = 5_000;
+let lockCache: { locked: boolean; checkedAt: number } | null = null;
+
+export class LockedError extends Error {
+  constructor() {
+    super("La base est verrouillée par l'alarme de sécurité : les modifications sont suspendues.");
+    this.name = "LockedError";
+  }
+}
+
+export function isLockedError(error: unknown): error is LockedError {
+  return error instanceof Error && error.name === "LockedError";
+}
+
+/** Oublie l'état du verrou gardé en mémoire : la prochaine écriture le relira. */
+export function forgetLockState(): void {
+  lockCache = null;
+}
+
+/** Refuse toute écriture tant que la base est verrouillée. */
+export async function assertWritable(): Promise<void> {
+  const now = Date.now();
+  if (!lockCache || now - lockCache.checkedAt > LOCK_CHECK_EVERY_MS) {
+    const snapshot = await db().collection(LOCK_PATH.collection).doc(LOCK_PATH.doc).get();
+    lockCache = { locked: snapshot.exists && snapshot.get("active") === true, checkedAt: now };
+  }
+  if (lockCache.locked) throw new LockedError();
+}
+
 /** Un document Firestore, avec son identifiant. `null` s'il n'existe pas. */
 export function one<T>(snapshot: DocumentSnapshot): (T & { id: string }) | null {
   if (!snapshot.exists) return null;

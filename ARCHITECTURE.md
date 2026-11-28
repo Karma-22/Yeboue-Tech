@@ -80,7 +80,7 @@ Après l'inscription par e-mail, le compte n'est utilisable qu'une fois l'adress
 4. Le serveur compare. Code juste : l'adresse est marquée comme vérifiée, le code est supprimé, le gérant passe à la création de son établissement. Code faux : message d'erreur, et blocage après 5 essais.
 5. Un bouton « Renvoyer le code » est disponible après 60 secondes, avec un nombre limité d'envois par heure.
 
-Firebase ne sait envoyer qu'un lien de vérification, pas un code : le code et l'e-mail sont donc gérés par notre serveur, avec un service d'envoi d'e-mails (Resend ou équivalent, **à choisir à l'étape 1a**). Ce service exige un nom de domaine vérifié pour écrire à de vrais destinataires ; en développement, le code est simplement affiché dans la console.
+Firebase ne sait envoyer qu'un lien de vérification, pas un code : le code et l'e-mail sont donc gérés par notre serveur, avec un service d'envoi d'e-mails. **Choisi le 28 novembre 2026** (REPONSES.md, section K) : **Gmail** tant qu'il n'y a pas de nom de domaine (une adresse Gmail réservée au site et un mot de passe d'application, environ 500 e-mails par jour), puis Resend ou Brevo une fois le domaine acheté. Le serveur prend Resend si sa clé existe, sinon Gmail, sinon il écrit l'e-mail dans la console (c'est le cas en développement).
 
 Une inscription par Google saute cette étape : Google a déjà vérifié l'adresse.
 
@@ -91,7 +91,7 @@ Une inscription par Google saute cette étape : Google a déjà vérifié l'adre
 - code juste : les cases se valident l'une après l'autre, puis le symbole de la marque s'anime avant la redirection ;
 - le clavier numérique s'ouvre directement sur téléphone, et le code reçu est proposé en saisie automatique quand le téléphone le permet.
 
-**L'e-mail** : un modèle HTML provisoire aux couleurs de la charte est construit à l'étape 1a. Il sera remplacé par la maquette définitive que tu fourniras une fois le site terminé. Tous les e-mails de la plateforme (code, invitation, rappel d'échéance) partagent le même gabarit.
+**L'e-mail** (refait le 28 novembre 2026, à la demande du fondateur) : le logo animé en tête, une image GIF (`public/email/logo.gif`, fabriquée par `node scripts/email-logo.mjs` à partir de la charte). Le symbole fait un quart de tour, comme un repère de QR Code qu'on aligne, puis l'assiette se pose et une onde en part. L'animation joue une fois et sa première image est le logo complet, parce qu'Outlook sur ordinateur n'affiche que celle-là. Le code s'affiche en six cases, comme sur `/verification`, et l'e-mail se termine par un bandeau couleur encre. Les messageries ignorent les animations écrites en CSS, sauf Apple Mail : seul le GIF bouge partout. Mise en page en tableaux, styles en ligne. Tous les e-mails de la plateforme (code, invitation, rappel d'échéance) partagent ce gabarit, dans `src/lib/email/template.ts`, et on le regarde en développement à l'adresse `/api/dev/email`.
 
 ### 3.2 Le compte super-administrateur
 - C'est un compte personnel ordinaire qui porte une marque spéciale (`superAdmin`) posée **à la main, par un script**, jamais depuis l'interface.
@@ -494,8 +494,14 @@ Storage est fermé au navigateur, en lecture comme en écriture. L'envoi passe p
 - Création de commande et comptage des scans : limitation du nombre de requêtes par appareil.
 - Création de commande : refusée si l'établissement n'a pas l'offre requise, si un article est indisponible ou si le panier est anormalement gros.
 
+### Sauvegarde, alarme et verrou (ajout du 22 novembre 2026, REPONSES.md section J)
+- **Sauvegarde** : chaque nuit, GitHub copie toute la base et la liste des comptes, chiffrées (AES-256-GCM), gardées 30 jours (`scripts/sauvegarde.mjs`, `.github/workflows/sauvegarde.yml`). Restauration : `scripts/restauration.mjs`.
+- **Alarme** : toutes les 5 minutes, GitHub appelle `/api/surveillance`, protégée par un secret. Le site compte les documents de chaque collection ; une chute anormale pose le verrou, puis prévient par Telegram ou WhatsApp.
+- **Verrou** (`system/lock`) : toute fonction de `src/lib/db` qui écrit commence par `assertWritable()`, et un test refuse celles qui l'oublient. Base verrouillée : tout reste lisible, rien ne s'écrit. Levée : `scripts/verrou.mjs --lever`.
+- Une nouvelle sous-collection rangée ailleurs que sous un établissement doit être ajoutée à `scripts/sauvegarde.mjs` (`WITH_SUBCOLLECTIONS`). Une nouvelle collection doit être ajoutée à la liste de l'alarme (`src/lib/security/watch.ts`).
+
 ### Divers
-- Les clés secrètes ne sont jamais envoyées au navigateur.
+- Les clés secrètes ne sont jamais envoyées au navigateur, ni écrites dans le dépôt (il est public) : elles ne vivent que dans les réglages de Vercel et les secrets de GitHub.
 - Toute action d'administration est inscrite dans `adminLogs`.
 - Les mots de passe sont gérés par Firebase Auth, jamais par nous.
 
@@ -635,7 +641,8 @@ Décidés pendant la construction du produit complet. Là où ils contredisent u
 | **Modèles de page** | Dix modèles au lieu de trois, chacun avec sa mise en page, sa typographie et ses animations. La couleur choisie par le gérant s'applique à n'importe lequel. Chaque modèle se voit sans compte à l'adresse `/apercu/{modèle}`. |
 | **Essai gratuit** | Il ne démarre plus à l'inscription mais à la fin de la création de l'établissement : le gérant choisit son offre et confirme son numéro WhatsApp, sans rien payer. L'essai porte sur l'offre choisie, qu'il peut changer pendant les 14 jours. |
 | **Fin d'essai** | L'administration liste les essais qui se terminent, avec un lien WhatsApp vers le gérant. |
-| **Connexion** | E-mail et mot de passe. La connexion se fait côté serveur : le navigateur ne charge pas Firebase Auth. La connexion par Google est remise à plus tard. |
+| **Connexion** | E-mail et mot de passe : la connexion se fait côté serveur, le navigateur ne charge pas Firebase Auth. **Google** (ajouté le 28 novembre 2026), en bas de `/connexion` et `/inscription` : sur ces deux pages seulement, le navigateur charge Firebase Auth après l'affichage, ouvre la fenêtre de Google, puis remet le jeton au serveur. Le serveur vérifie que le jeton vient de Google, d'une connexion de moins de 5 minutes et d'une adresse vérifiée, crée la fiche du compte s'il n'en a pas, puis ouvre la session. Un compte créé par Google n'a pas de téléphone : le numéro WhatsApp est demandé à la création de l'établissement. L'adresse du site doit figurer dans les « domaines autorisés » de Firebase Authentication. |
+| **Hébergement** | Vercel déploie la branche `master`. Le serveur tourne à Paris (`cdg1`, dans `vercel.json`), près de la base Firestore installée en `europe-west1` (Belgique) : chaque lecture fait l'aller-retour en quelques millisecondes au lieu de traverser l'Atlantique. Le compte de service Firebase a besoin du rôle « Utilisateur Cloud Datastore » dans Google Cloud (IAM) : sur un projet récent, il ne l'a pas d'office. |
 | **Mot de passe oublié** | Même principe que la vérification : un code à 6 chiffres par e-mail. |
 | **Photos** | Le navigateur réduit la photo, puis l'envoie au serveur, qui vérifie les droits et la range dans Storage. Le navigateur n'écrit donc jamais dans Storage ; les photos sont lisibles par tous. |
 | **Planches de QR Codes** | Une page prête à imprimer (ou à enregistrer en PDF depuis le navigateur) au lieu d'un fichier PDF fabriqué par le serveur. |

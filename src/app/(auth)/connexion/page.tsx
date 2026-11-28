@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignInForm } from "@/components/auth/auth-forms";
+import { GoogleSignIn } from "@/components/auth/google-button";
 import { getSession } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Connexion" };
@@ -25,6 +26,9 @@ export default async function SignInPage({ searchParams }: PageProps<"/connexion
 
       <div className="mt-8">
         <SignInForm />
+      </div>
+      <div className="mt-6">
+        <GoogleSignIn label="Se connecter avec Google" />
       </div>
       <p className="mt-8 text-sm text-fg-muted">
         Pas encore de compte ?{" "}

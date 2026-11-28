@@ -2,7 +2,7 @@ import "server-only";
 
 import { FieldValue } from "firebase-admin/firestore";
 import { DEFAULT_ACCENT, DEFAULT_TEMPLATE } from "@/config/templates";
-import { db, many, one } from "./core";
+import { assertWritable, db, many, one } from "./core";
 import type { Establishment, EstablishmentType, Member, Role, Subscription, UserProfile } from "./types";
 
 const establishments = () => db().collection("establishments");
@@ -49,6 +49,7 @@ interface NewEstablishment {
  * une seule opération : soit tout existe, soit rien.
  */
 export async function createEstablishment(input: NewEstablishment): Promise<Establishment> {
+  await assertWritable();
   const ref = establishments().doc();
   const now = Date.now();
   const data: EstablishmentData = {
@@ -100,10 +101,12 @@ export async function updateEstablishment(
   id: string,
   patch: Partial<Omit<EstablishmentData, "slug" | "ownerId" | "createdAt">>,
 ): Promise<void> {
+  await assertWritable();
   await establishments().doc(id).update({ ...patch, updatedAt: Date.now() });
 }
 
 export async function setSubscription(id: string, subscription: Subscription): Promise<void> {
+  await assertWritable();
   await establishments().doc(id).update({ subscription, updatedAt: Date.now() });
 }
 
@@ -138,6 +141,7 @@ export async function addMember(
   user: UserProfile,
   role: Exclude<Role, "owner">,
 ): Promise<void> {
+  await assertWritable();
   const batch = db().batch();
   batch.set(members(establishmentId).doc(user.id), {
     role,
@@ -152,6 +156,7 @@ export async function addMember(
 }
 
 export async function removeMember(establishmentId: string, userId: string): Promise<void> {
+  await assertWritable();
   const batch = db().batch();
   batch.delete(members(establishmentId).doc(userId));
   batch.update(db().collection("users").doc(userId), {
@@ -165,5 +170,6 @@ export async function setMemberRole(
   userId: string,
   role: Exclude<Role, "owner">,
 ): Promise<void> {
+  await assertWritable();
   await members(establishmentId).doc(userId).update({ role });
 }

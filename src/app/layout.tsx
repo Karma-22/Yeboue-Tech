@@ -44,7 +44,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // Le script ci-dessous peut ajouter data-theme avant que React ne prenne la main.
     <html lang="fr" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
-      <body>
+      {/* Certaines extensions du navigateur ajoutent leurs attributs à <body> (« inmaintabuse »…) : ce n'est pas une erreur du site. */}
+      <body suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {children}
       </body>

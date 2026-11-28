@@ -1,64 +1,22 @@
 import "server-only";
 
+import nodemailer from "nodemailer";
 import { site } from "@/config/site";
+import { codeEmail, renderEmail, type Email } from "./template";
+
+export type { Email } from "./template";
 
 /*
- * L'envoi des e-mails. Deux façons de faire, choisies par la configuration :
- * - RESEND_API_KEY défini : l'e-mail part par le service Resend ;
- * - sinon : rien ne part, et le contenu s'écrit dans la console du serveur.
- * Pour brancher un autre service, il suffit d'écrire une autre fonction `deliver`.
+ * L'envoi des e-mails (ARCHITECTURE.md §3.1 bis). Le service est choisi par la configuration :
+ * - RESEND_API_KEY défini : Resend, une fois le nom de domaine acheté ;
+ * - sinon GMAIL_USER et GMAIL_APP_PASSWORD définis : Gmail, depuis l'adresse réservée au site ;
+ * - sinon : rien ne part, et le contenu s'écrit dans la console du serveur (c'est le cas en développement).
+ * Pour brancher un autre service, il suffit d'ajouter une façon d'envoyer dans `deliver`.
  */
 
-export interface Email {
-  to: string;
-  subject: string;
-  /** La phrase d'ouverture. */
-  intro: string;
-  /** Un code à mettre en évidence, s'il y en a un. */
-  code?: string;
-  /** Un bouton, s'il y en a un. */
-  action?: { label: string; url: string };
-  /** La phrase de fin, en petit. */
-  outro: string;
-}
+type Body = { html: string; text: string };
 
-/**
- * Le gabarit commun à tous les e-mails : provisoire, aux couleurs de la charte.
- * Il sera remplacé par la maquette définitive (ARCHITECTURE.md §3.1 bis).
- * Mise en page en tableaux et styles en ligne : c'est ce que lisent les messageries.
- */
-export function renderEmail(email: Email): { html: string; text: string } {
-  const code = email.code
-    ? `<p style="margin:28px 0;font:700 34px/1 'Courier New',monospace;letter-spacing:10px;color:#14213D;">${email.code}</p>`
-    : "";
-  const action = email.action
-    ? `<p style="margin:28px 0;"><a href="${email.action.url}" style="display:inline-block;background:#F2622E;color:#14213D;font:600 16px Arial,sans-serif;text-decoration:none;padding:14px 26px;border-radius:12px;">${email.action.label}</a></p>`
-    : "";
-  const html = `<!doctype html>
-<html lang="fr"><body style="margin:0;background:#FAF6EF;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF6EF;padding:32px 16px;">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFDFA;border-radius:20px;padding:36px 32px;font:16px/1.6 Arial,sans-serif;color:#14213D;">
-<tr><td>
-<p style="margin:0 0 28px;font:700 20px Arial,sans-serif;color:#14213D;">${site.name}</p>
-<p style="margin:0;">${email.intro}</p>
-${code}${action}
-<p style="margin:0;font-size:14px;color:#4B5468;">${email.outro}</p>
-</td></tr></table>
-</td></tr></table>
-</body></html>`;
-  const text = [email.intro, email.code, email.action?.url, email.outro].filter(Boolean).join("\n\n");
-  return { html, text };
-}
-
-async function deliver(email: Email, body: { html: string; text: string }): Promise<void> {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) {
-    console.log(
-      `\n──────── E-mail non envoyé (aucun service configuré) ────────\nPour : ${email.to}\nObjet : ${email.subject}\n\n${body.text}\n─────────────────────────────────────────────────────────────\n`,
-    );
-    return;
-  }
+async function viaResend(key: string, email: Email, body: Body): Promise<void> {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -70,7 +28,42 @@ async function deliver(email: Email, body: { html: string; text: string }): Prom
       text: body.text,
     }),
   });
-  if (!response.ok) throw new Error(`L'e-mail n'a pas pu partir (${response.status}).`);
+  if (!response.ok) throw new Error(`L'e-mail n'a pas pu partir par Resend (${response.status}).`);
+}
+
+async function viaGmail(user: string, password: string, email: Email, body: Body): Promise<void> {
+  const transport = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    // Google affiche le mot de passe d'application en quatre groupes : les espaces ne comptent pas.
+    auth: { user, pass: password.replace(/\s+/g, "") },
+  });
+  try {
+    await transport.sendMail({
+      from: { name: site.name, address: user },
+      to: email.to,
+      subject: email.subject,
+      html: body.html,
+      text: body.text,
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`L'e-mail n'a pas pu partir par Gmail : ${reason}`);
+  }
+}
+
+async function deliver(email: Email, body: Body): Promise<void> {
+  const resendKey = process.env.RESEND_API_KEY;
+  if (resendKey) return viaResend(resendKey, email, body);
+
+  const gmailUser = process.env.GMAIL_USER;
+  const gmailPassword = process.env.GMAIL_APP_PASSWORD;
+  if (gmailUser && gmailPassword) return viaGmail(gmailUser, gmailPassword, email, body);
+
+  console.log(
+    `\n──────── E-mail non envoyé (aucun service configuré) ────────\nPour : ${email.to}\nObjet : ${email.subject}\n\n${body.text}\n─────────────────────────────────────────────────────────────\n`,
+  );
 }
 
 export async function sendEmail(email: Email): Promise<void> {
@@ -78,21 +71,5 @@ export async function sendEmail(email: Email): Promise<void> {
 }
 
 export function sendCodeEmail(to: string, code: string, purpose: "verify" | "reset"): Promise<void> {
-  return sendEmail(
-    purpose === "verify"
-      ? {
-          to,
-          subject: `${code} est votre code ${site.name}`,
-          intro: "Bienvenue. Pour confirmer votre adresse e-mail, saisissez ce code sur la page de vérification :",
-          code,
-          outro: "Le code est valable 10 minutes. Si vous n'avez pas créé de compte, ignorez ce message.",
-        }
-      : {
-          to,
-          subject: `${code} : votre code pour changer de mot de passe`,
-          intro: "Vous avez demandé à changer de mot de passe. Saisissez ce code pour en choisir un nouveau :",
-          code,
-          outro: "Le code est valable 10 minutes. Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.",
-        },
-  );
+  return sendEmail(codeEmail(to, code, purpose));
 }

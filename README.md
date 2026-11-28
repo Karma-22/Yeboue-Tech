@@ -42,7 +42,8 @@ Ces comptes n'existent que dans les émulateurs. Les chiffres de la page Statist
 |---|---|
 | http://localhost:3000 | Le site vitrine |
 | http://localhost:3000/inscription | Créer un compte. En local, aucun e-mail ne part : le code à six chiffres s'affiche sur la page |
-| http://localhost:3000/connexion | Se connecter, puis arriver sur le tableau de bord (`/app`) |
+| http://localhost:3000/connexion | Se connecter, puis arriver sur le tableau de bord (`/app`), avec son e-mail ou avec Google (en local, une fausse fenêtre Google : on invente le compte) |
+| http://localhost:3000/api/dev/email | L'e-mail du code, tel qu'il arrive dans la boîte (`?type=reset` pour celui du mot de passe oublié). Le logo animé se refait avec `node scripts/email-logo.mjs` |
 | http://localhost:3000/admin | L'administration, avec le compte administrateur |
 | http://localhost:3000/apercu/braise | Un modèle de page ; les flèches du bandeau passent aux neuf autres, les pastilles changent la couleur |
 | http://localhost:3000/charte | La charte d'interface : couleurs, polices, logo, composants |

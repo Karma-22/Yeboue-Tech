@@ -1,0 +1,48 @@
+# L'alarme de la base, toutes les 5 minutes (REPONSES.md, section J).
+#
+# Elle interroge le site, qui compte les documents de la base. Si des données
+# disparaissent d'un coup, le site verrouille la base et prévient par Telegram
+# ou WhatsApp ; cette tâche échoue alors, et GitHub envoie aussi un e-mail.
+# Si le site ne répond plus, elle échoue aussi : c'est une alerte « site en panne ».
+#
+# Secret à créer dans GitHub (Settings → Secrets and variables → Actions) :
+#   SURVEILLANCE_SECRET   le même que dans Vercel (« npm run secret »)
+# Variable facultative (onglet Variables) : SITE_URL, si l'adresse du site change.
+# Tant que le secret manque, la tâche ne fait rien et ne signale pas d'erreur.
+
+name: Alarme de la base
+
+on:
+  schedule:
+    # Toutes les 5 minutes. GitHub peut avoir quelques minutes de retard.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: alarme
+  cancel-in-progress: false
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Interroger l'alarme du site
+        env:
+          SURVEILLANCE_SECRET: ${{ secrets.SURVEILLANCE_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://yeboue-tech.vercel.app' }}
+        run: |
+          if [ -z "$SURVEILLANCE_SECRET" ]; then
+            echo "::notice::Alarme pas encore réglée : il manque le secret SURVEILLANCE_SECRET."
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 --retry 2 --retry-delay 10 \
+            -H "Authorization: Bearer $SURVEILLANCE_SECRET" "$SITE_URL/api/surveillance" || true)
+          case "$code" in
+            200) echo "Tout va bien." ;;
+            423) echo "::error::Des données ont disparu : la base vient d'être verrouillée. Voir REPONSES.md, section J."; exit 1 ;;
+            404) echo "::error::Le site ne reconnaît pas le secret : SURVEILLANCE_SECRET doit être le même dans GitHub et dans Vercel."; exit 1 ;;
+            *) echo "::error::Le site ne répond pas normalement (code $code)."; exit 1 ;;
+          esac

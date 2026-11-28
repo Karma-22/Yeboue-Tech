@@ -1,6 +1,6 @@
 import "server-only";
 
-import { dayKey, db } from "./core";
+import { assertWritable, dayKey, db } from "./core";
 
 /*
  * Des chiffres inventés pour l'établissement de démonstration, en développement
@@ -10,6 +10,7 @@ import { dayKey, db } from "./core";
 
 /** Remplit les compteurs des derniers jours. `pattern` donne les scans de chaque jour, du plus ancien au plus récent. */
 export async function writeDemoStats(establishmentId: string, pattern: number[]): Promise<void> {
+  await assertWritable();
   const today = Date.now();
   const batch = db().batch();
   pattern.forEach((scans, index) => {

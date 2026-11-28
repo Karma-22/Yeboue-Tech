@@ -2,7 +2,7 @@ import "server-only";
 
 import { FieldValue } from "firebase-admin/firestore";
 import { canTransition } from "@/lib/orders/rules";
-import { dayKey, db, many, one } from "./core";
+import { assertWritable, dayKey, db, many, one } from "./core";
 import type { DayStats, Order, OrderLine, OrderStatus, Review } from "./types";
 
 const establishment = (id: string) => db().collection("establishments").doc(id);
@@ -31,6 +31,7 @@ interface NewOrder {
 
 /** Enregistre la commande et met à jour les compteurs du jour, d'un seul tenant. */
 export async function createOrder(input: NewOrder): Promise<Order> {
+  await assertWritable();
   const now = Date.now();
   const ref = orders(input.establishmentId).doc();
   const data: OrderData = { ...input, status: "new", rejectReason: "", createdAt: now, updatedAt: now };
@@ -63,6 +64,7 @@ export async function setOrderStatus(
   status: OrderStatus,
   rejectReason = "",
 ): Promise<void> {
+  await assertWritable();
   const ref = orders(establishmentId).doc(orderId);
   await db().runTransaction(async (transaction) => {
     const current = one<OrderData>(await transaction.get(ref));
@@ -83,12 +85,14 @@ export async function setOrderStatus(
 /* ——— Compteurs du jour ——— */
 
 export async function recordScan(establishmentId: string): Promise<void> {
+  await assertWritable();
   await stats(establishmentId)
     .doc(dayKey(Date.now()))
     .set({ scans: FieldValue.increment(1) }, { merge: true });
 }
 
 export async function recordWhatsappOrder(establishmentId: string): Promise<void> {
+  await assertWritable();
   await stats(establishmentId)
     .doc(dayKey(Date.now()))
     .set({ whatsappOrders: FieldValue.increment(1) }, { merge: true });
@@ -117,6 +121,7 @@ export async function createReview(
   establishmentId: string,
   input: Pick<Review, "rating" | "comment" | "orderId">,
 ): Promise<void> {
+  await assertWritable();
   await reviews(establishmentId).add({ ...input, createdAt: Date.now() });
 }
 

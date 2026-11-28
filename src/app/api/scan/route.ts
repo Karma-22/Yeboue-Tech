@@ -1,3 +1,4 @@
+import { isLockedError } from "@/lib/db/core";
 import { recordScan, recordWhatsappOrder } from "@/lib/db/orders";
 import { loadPublicPage } from "@/lib/public/load";
 import { publicView } from "@/lib/public/view";
@@ -14,7 +15,12 @@ export async function POST(request: Request) {
   const page = await loadPublicPage(searchParams.get("slug") ?? "");
   if (page && publicView(page.establishment, false).online) {
     const record = searchParams.get("kind") === "whatsapp" ? recordWhatsappOrder : recordScan;
-    await record(page.establishment.id);
+    try {
+      await record(page.establishment.id);
+    } catch (error) {
+      // Base verrouillée par l'alarme : le scan n'est pas compté, et le client n'en voit rien.
+      if (!isLockedError(error)) throw error;
+    }
   }
   return new Response(null, { status: 204 });
 }

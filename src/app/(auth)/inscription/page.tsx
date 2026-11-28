@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignUpForm } from "@/components/auth/auth-forms";
+import { GoogleSignIn } from "@/components/auth/google-button";
 import { TRIAL } from "@/config/plans";
 import { getSession } from "@/lib/auth/session";
 
@@ -21,6 +22,9 @@ export default async function SignUpPage() {
       </p>
       <div className="mt-8">
         <SignUpForm />
+      </div>
+      <div className="mt-6">
+        <GoogleSignIn label="S'inscrire avec Google" />
       </div>
       <p className="mt-8 text-sm text-fg-muted">
         Déjà un compte ?{" "}
