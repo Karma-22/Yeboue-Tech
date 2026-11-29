@@ -21,12 +21,14 @@ type Notice = { kind: "error" | "success"; text: string } | null;
  * téléphone fonctionnent donc tout seuls. Chaque chiffre fait rebondir sa case ;
  * un mauvais code fait trembler la rangée ; le bon code la valide case par case.
  */
-export function OtpForm() {
+export function OtpForm({ unsent = false }: { /** L'e-mail de l'inscription n'a pas pu partir. */ unsent?: boolean }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [focused, setFocused] = useState(false);
   const [done, setDone] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<Notice>(
+    unsent ? { kind: "error", text: "Dans une minute, touchez « Renvoyer un code » pour réessayer." } : null,
+  );
   const [seconds, setSeconds] = useState(RESEND_SECONDS);
   const [checking, startCheck] = useTransition();
   const [resending, startResend] = useTransition();
@@ -113,8 +115,9 @@ export function OtpForm() {
       if (result.ok) {
         setSeconds(RESEND_SECONDS);
         setCode("");
-        // La page relit le code de développement, s'il y en a un.
-        router.refresh();
+        // La page relit le code de développement, s'il y en a un, et cesse de dire que l'e-mail n'est pas parti.
+        if (unsent) router.replace("/verification", { scroll: false });
+        else router.refresh();
       }
     });
   };

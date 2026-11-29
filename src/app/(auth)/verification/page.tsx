@@ -9,7 +9,7 @@ import { adminAuth } from "@/lib/firebase/admin";
 
 export const metadata: Metadata = { title: "Vérifier mon adresse" };
 
-export default async function VerificationPage() {
+export default async function VerificationPage({ searchParams }: PageProps<"/verification">) {
   const session = await getSession();
   if (!session) redirect("/connexion");
   if (session.emailVerified) redirect("/app");
@@ -28,14 +28,25 @@ export default async function VerificationPage() {
     );
   }
   const devCode = await pendingDevCode(session.userId, "verify");
+  // Posé par l'inscription quand l'e-mail n'a pas pu partir.
+  const unsent = (await searchParams).envoi === "rate";
 
   return (
     <>
       <p className="type-eyebrow text-accent-text">Étape 2 sur 2</p>
       <h1 className="type-display-3 mt-3">Entrez le code reçu par e-mail.</h1>
       <p className="mt-3 text-fg-muted">
-        Nous avons envoyé un code à six chiffres à <strong className="text-fg">{session.email}</strong>.
-        Il est valable 10 minutes.
+        {unsent ? (
+          <>
+            Votre compte est créé, mais l&apos;e-mail n&apos;a pas pu partir vers{" "}
+            <strong className="text-fg">{session.email}</strong>.
+          </>
+        ) : (
+          <>
+            Nous avons envoyé un code à six chiffres à <strong className="text-fg">{session.email}</strong>. Il est
+            valable 10 minutes.
+          </>
+        )}
       </p>
 
       {devCode && (
@@ -46,7 +57,7 @@ export default async function VerificationPage() {
       )}
 
       <div className="mt-8">
-        <OtpForm />
+        <OtpForm unsent={unsent} />
       </div>
 
       <form action={signOut} className="mt-10 text-sm text-fg-muted">

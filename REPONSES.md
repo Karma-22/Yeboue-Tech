@@ -469,6 +469,109 @@ Pour éviter ce cas, la règle de la vidéo est appliquée : les clés ne sont q
 
 Les deux réglages à mettre dans Vercel : `BREVO_API_KEY` (secret) et `BREVO_SENDER` (l'adresse vérifiée).
 
+### Si le code n'arrive pas (29 novembre 2026)
+
+Ouvrir `https://yeboue-tech.vercel.app/api/health` et lire le mot écrit après `email`. Il ne montre aucune clé.
+
+| Mot | Ce que ça veut dire | Quoi faire |
+|---|---|---|
+| `pret` | Tout est réglé | Regarder les indésirables, puis Brevo → Transactionnel → Logs |
+| `rien-de-regle` | Le site ne voit aucune des deux variables | Les ajouter en **Production** dans Vercel |
+| `cle-absente` | `BREVO_API_KEY` manque ou est vide | L'ajouter |
+| `expediteur-absent` | `BREVO_SENDER` manque ou est vide | L'ajouter |
+| `cle-dans-expediteur` | La clé est dans `BREVO_SENDER` | Y mettre l'adresse e-mail, et changer la clé |
+| `expediteur-invalide` | `BREVO_SENDER` n'est pas une adresse e-mail | Y mettre seulement l'adresse |
+| `cle-smtp` | C'est la clé SMTP (`xsmtpsib-`) | Créer une **clé API** (`xkeysib-`) : SMTP et API → Clés API |
+| `cle-refusee` | Brevo ne connaît pas cette clé | En créer une nouvelle et la recoller |
+| `adresse-ip-bloquee` | Le blocage des adresses IP est actif | Brevo → Sécurité → IP autorisées → Désactiver pour les clés API |
+| `compte-en-validation` | Brevo vérifie encore le compte | Attendre, ou écrire au support de Brevo |
+| `envoi-pas-active` | Brevo n'a pas ouvert l'envoi sur ce compte neuf | Ouvrir un ticket au support depuis le compte Brevo |
+| `expediteur-inconnu` | L'adresse n'est pas dans les expéditeurs de Brevo | L'ajouter dans Expéditeurs |
+| `expediteur-non-verifie` | L'adresse n'est pas confirmée | Entrer le code envoyé par Brevo |
+| `brevo-injoignable` | Brevo n'a pas répondu | Réessayer cinq minutes plus tard |
+
+Après **tout** changement de variable dans Vercel, il faut refaire une mise en ligne (Deployments → la plus récente → « Redeploy ») : la version en ligne garde les variables qu'elle avait à sa construction.
+
+---
+
+## L. Les modèles : vingt au lieu de quatre-vingts, et des couleurs vraiment libres (29 novembre 2026)
+
+**C'est une proposition, en attente de l'accord du fondateur. Rien n'est codé.**
+
+### L.1 Vingt modèles, est-ce une bonne idée ?
+
+Oui. Vingt modèles soignés se vérifient un par un (téléphone, ordinateur, avec et sans photos, couleur claire, couleur sombre) ; quatre-vingts, non. Et avec une palette libre, chaque modèle peut prendre beaucoup de visages différents.
+
+C'est aussi le bon moment : il n'y a encore aucun client. Plus tard, un gérant qui a choisi son modèle ne devra pas le voir changer sans l'avoir demandé.
+
+Dix-sept modèles existent. Il en reste **trois à créer**, et **dix à refaire**.
+
+### L.2 Ce que la couleur change vraiment
+
+Chaque modèle a été ouvert en ligne, sur un écran de téléphone, puis sa couleur est passée de Braise (`#F2622E`) à Indigo (`#3D4EAC`) sans recharger la page. Le chiffre est la part de la page qui change nettement de couleur. Une seule paire de couleurs a été essayée : ce sont des ordres de grandeur.
+
+| N° | Modèle | Toute la page | Premier écran |
+|---|---|---|---|
+| 5 | Palace | 40 % | 48 % |
+| 8 | Marché | 33 % | 57 % |
+| 14 | Garba | 21 % | 27 % |
+| 12 | Enseigne | 19 % | 52 % |
+| 16 | Écolier | 19 % | 32 % |
+| 13 | Pagne | 19 % | 28 % |
+| 4 | Comptoir | 11 % | 40 % |
+| 11 | Gbaka | 7 % | 7 % |
+| 15 | Guirlande | 7 % | 7 % |
+| 17 | Stade | 7 % | 8 % |
+| 9 | Carnet | 5 % | 6 % |
+| 1 | Braise | 3 % | 3 % |
+| 2 | Ardoise | 1 % | 1 % |
+| 3 | Table d'hôte | 1 % | 1 % |
+| 6 | Magazine | 1 % | 1 % |
+| 7 | Épure | 1 % | 1 % |
+| 10 | Vitrine | 0 % | 0 % (un seul écran mesuré) |
+
+- **Sept des dix premiers** ne changent presque pas : Braise, Ardoise, Table d'hôte, Magazine, Épure, Carnet, Vitrine.
+- **Trois des sept récents** gardent aussi leur fond : Gbaka, Guirlande (toujours la nuit), Stade (toujours la pelouse verte).
+- **Aucun** ne dépasse 40 %.
+
+### L.3 Pourquoi
+
+Un modèle ne reçoit qu'**une** couleur. Son fond, ses cartes et son texte sont écrits en dur dans son dessin : ils ne peuvent pas suivre.
+
+### L.4 Les couleurs proposées
+
+Aujourd'hui, le gérant a dix couleurs toutes prêtes et un petit rond « Une autre » qui ouvre le sélecteur du navigateur, pour une seule couleur. À la place :
+
+- **Des palettes toutes prêtes** : un clic change ensemble le fond, les cartes, le texte et les couleurs.
+- **Sa propre palette** : cinq couleurs (fond, cartes, texte, principale, seconde), chacune avec un vrai sélecteur : carré de nuances, barre de teintes, code `#FFFFFF`.
+- **Le dégradé** : sur le fond, le bandeau du haut et les boutons, avec deux ou trois couleurs et la direction au choix.
+- **Un garde-fou** : si le texte devient trop proche du fond, le site l'ajuste et le dit au gérant. Une carte illisible fait perdre des commandes.
+
+Le QR Code continue d'utiliser la couleur principale.
+
+### L.5 Les trois modèles à créer
+
+Les trois suivants de la liste (Titrologie, Kraft, Awalé) sont tous pour les maquis, qui ont déjà huit modèles sur dix-sept. Les bars n'en ont qu'un, les hôtels et résidences aussi. D'où ces trois-là, pris dans `TEMPLATES.md` :
+
+| N° | Modèle | Pour |
+|---|---|---|
+| 45 | **Crépuscule** : un ciel en dégradé, des cartes en verre | Bars, lounges, rooftops |
+| 61 | **Clef** : le tableau des clefs de la réception | Hôtels, résidences |
+| 22 | **Marbre** : marbre sombre et filets de laiton | Restaurants haut de gamme |
+
+### L.6 Dix pour les maquis, dix pour les bars et résidences, vingt pour les restaurants ?
+
+Plus tard. Les premiers gérants montreront ce qui leur manque. D'ici là, tous les modèles restent ouverts à tous les établissements, et le tri par famille existe déjà dans l'écran Apparence.
+
+### L.7 L'ordre proposé
+
+1. Le moteur de couleurs (palette, sélecteur, dégradé, garde-fou) et **Braise** entièrement refait, pour juger sur du concret.
+2. Les neuf autres anciens, par lots, chacun avec sa propre animation GSAP. Épure reste le plus léger : il sert aux petits téléphones et aux connexions lentes.
+3. Les sept récents branchés sur la palette, en commençant par Gbaka, Guirlande et Stade.
+4. Crépuscule, Clef et Marbre : vingt modèles.
+
+Chaque étape s'arrête sur une version à regarder.
+
 ---
 
 ## Sources des prix

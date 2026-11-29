@@ -57,9 +57,10 @@ export async function signUp(_previous: FormState, formData: FormData): Promise<
 
   await createUser({ id: userId, firstName, lastName, email, phone, establishmentIds: [], createdAt: Date.now() });
   const issued = await issueCode(userId, "verify");
-  if (issued.ok) await sendCodeEmail(email, issued.code, "verify");
+  const sent = issued.ok && (await sendCodeEmail(email, issued.code, "verify"));
   await startSession(await signInAs(userId));
-  redirect("/verification");
+  // Le compte existe : on continue même si l'e-mail n'est pas parti, mais la page le dit.
+  redirect(sent ? "/verification" : "/verification?envoi=rate");
 }
 
 export async function verifyEmail(_previous: FormState, formData: FormData): Promise<FormState> {

@@ -49,8 +49,44 @@ describe("l'envoi du code par Brevo", () => {
     expect(String(journal.mock.calls[0])).toContain("account_under_validation");
   });
 
-  it("sans Brevo ni Resend, écrit l'e-mail dans la console au lieu de l'envoyer", async () => {
+  it("ne recopie jamais la clé dans le journal, même quand Brevo la répète", async () => {
+    vi.stubEnv("BREVO_API_KEY", "xkeysib-0123456789abcdef-AbCdEf");
+    fakeBrevo(400, { message: "Sender xkeysib-0123456789abcdef-AbCdEf is not valid" });
+    const journal = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await sendCodeEmail("awa@exemple.ci", "482915", "verify")).toBe(false);
+    expect(String(journal.mock.calls[0])).toContain("is not valid");
+    expect(String(journal.mock.calls[0])).not.toContain("xkeysib-");
+  });
+
+  it("n'envoie rien et dit pourquoi quand la clé est dans BREVO_SENDER", async () => {
+    vi.stubEnv("BREVO_SENDER", "xkeysib-0123456789abcdef-AbCdEf");
+    const fetch = fakeBrevo(201, {});
+    const journal = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await sendCodeEmail("awa@exemple.ci", "482915", "verify")).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(String(journal.mock.calls[0])).toContain("BREVO_SENDER contient une clé");
+    expect(String(journal.mock.calls[0])).not.toContain("xkeysib-");
+  });
+
+  it("en ligne sans aucun service, échoue au lieu d'écrire le code dans le journal", async () => {
     vi.stubEnv("BREVO_API_KEY", "");
+    vi.stubEnv("BREVO_SENDER", "");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID", "un-vrai-projet");
+    const written: unknown[] = [];
+    vi.spyOn(console, "log").mockImplementation((...args) => void written.push(args));
+    vi.spyOn(console, "error").mockImplementation((...args) => void written.push(args));
+
+    expect(await sendCodeEmail("awa@exemple.ci", "482915", "verify")).toBe(false);
+    expect(JSON.stringify(written)).toContain("aucun service");
+    expect(JSON.stringify(written)).not.toContain("482915");
+  });
+
+  it("en développement sans service, écrit l'e-mail dans la console au lieu de l'envoyer", async () => {
+    vi.stubEnv("BREVO_API_KEY", "");
+    vi.stubEnv("BREVO_SENDER", "");
     const fetch = fakeBrevo(201, {});
     const console_ = vi.spyOn(console, "log").mockImplementation(() => {});
 

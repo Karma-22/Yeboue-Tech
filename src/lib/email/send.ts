@@ -1,19 +1,23 @@
 import "server-only";
 
 import { site } from "@/config/site";
+import { EMAIL_PROBLEMS, emailConfig, maskSecrets } from "./config";
 import { codeEmail, renderEmail, type Email } from "./template";
 
 export type { Email } from "./template";
 
 /*
- * L'envoi des e-mails (ARCHITECTURE.md §3.1 bis). Le service est choisi par la configuration :
- * - BREVO_API_KEY et BREVO_SENDER définis : Brevo (choisi le 28 novembre 2026) ;
- * - sinon RESEND_API_KEY défini : Resend ;
- * - sinon : rien ne part, et le contenu s'écrit dans la console du serveur (c'est le cas en développement).
+ * L'envoi des e-mails (ARCHITECTURE.md §3.1 bis). Le service est choisi par la configuration (config.ts) :
+ * - BREVO_API_KEY et BREVO_SENDER : Brevo (choisi le 28 novembre 2026) ;
+ * - sinon RESEND_API_KEY : Resend ;
+ * - sinon, en développement, l'e-mail s'écrit dans la console du serveur ; en ligne, l'envoi échoue.
  * Pour brancher un autre service, il suffit d'ajouter une façon d'envoyer dans `deliver`.
  */
 
 type Body = { html: string; text: string };
+
+/** Au-delà, on abandonne : la personne attend devant sa page d'inscription. */
+const TIMEOUT_MS = 15_000;
 
 async function viaBrevo(key: string, sender: string, email: Email, body: Body): Promise<void> {
   const response = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -28,6 +32,7 @@ async function viaBrevo(key: string, sender: string, email: Email, body: Body): 
       htmlContent: body.html,
       textContent: body.text,
     }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) {
     // Brevo dit pourquoi : compte en cours de validation, adresse IP bloquée, expéditeur non vérifié…
@@ -47,21 +52,25 @@ async function viaResend(key: string, email: Email, body: Body): Promise<void> {
       html: body.html,
       text: body.text,
     }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`L'e-mail n'a pas pu partir par Resend (${response.status}).`);
 }
 
 async function deliver(email: Email, body: Body): Promise<void> {
-  const brevoKey = process.env.BREVO_API_KEY;
-  const brevoSender = process.env.BREVO_SENDER;
-  if (brevoKey && brevoSender) return viaBrevo(brevoKey, brevoSender, email, body);
-
-  const resendKey = process.env.RESEND_API_KEY;
-  if (resendKey) return viaResend(resendKey, email, body);
-
-  console.log(
-    `\n──────── E-mail non envoyé (aucun service configuré) ────────\nPour : ${email.to}\nObjet : ${email.subject}\n\n${body.text}\n─────────────────────────────────────────────────────────────\n`,
-  );
+  const config = emailConfig();
+  switch (config.kind) {
+    case "brevo":
+      return viaBrevo(config.key, config.sender, email, body);
+    case "resend":
+      return viaResend(config.key, email, body);
+    case "problem":
+      throw new Error(EMAIL_PROBLEMS[config.problem]);
+    case "console":
+      console.log(
+        `\n──────── E-mail non envoyé (aucun service configuré) ────────\nPour : ${email.to}\nObjet : ${email.subject}\n\n${body.text}\n─────────────────────────────────────────────────────────────\n`,
+      );
+  }
 }
 
 export async function sendEmail(email: Email): Promise<void> {
@@ -70,15 +79,15 @@ export async function sendEmail(email: Email): Promise<void> {
 
 /**
  * Envoie le code à 6 chiffres. Un envoi raté ne fait pas planter la page : la
- * cause s'écrit dans le journal du serveur, et la personne peut redemander un
- * code. Rend `false` dans ce cas.
+ * cause s'écrit dans le journal du serveur (sans aucune clé), et la personne
+ * peut redemander un code. Rend `false` dans ce cas.
  */
 export async function sendCodeEmail(to: string, code: string, purpose: "verify" | "reset"): Promise<boolean> {
   try {
     await sendEmail(codeEmail(to, code, purpose));
     return true;
   } catch (error) {
-    console.error("L'e-mail du code n'est pas parti :", error instanceof Error ? error.message : error);
+    console.error("L'e-mail du code n'est pas parti :", maskSecrets(error instanceof Error ? error.message : String(error)));
     return false;
   }
 }
