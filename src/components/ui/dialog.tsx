@@ -57,6 +57,15 @@ export function DialogDescription({
   return <DialogPrimitive.Description className={cn("text-fg-muted", className)} {...props} />;
 }
 
+/**
+ * Pour `onOpenAutoFocus` : la fenêtre elle-même prend la main, pas son premier
+ * champ. Sur téléphone, le clavier ne s'ouvre pas sans qu'on l'ait demandé.
+ */
+export function focusWindow(event: Event) {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement | null)?.focus();
+}
+
 /** Rangée de boutons : empilés sur téléphone, l'action principale à droite sur grand écran. */
 export function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (

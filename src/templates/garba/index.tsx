@@ -2,6 +2,7 @@ import { CategoryNav } from "@/components/public/category-nav";
 import { ItemTrigger, QuickAdd } from "@/components/public/menu-shell";
 import { cn } from "@/lib/utils/cn";
 import { TemplateStyle } from "../kit/style";
+import { fit } from "../kit/text";
 import { bareAmount, ContactLinks, LanguageLink, navOf, Photo, placeOf, PoweredBy, sectionId } from "../parts";
 import type { Template, TemplateData, TemplateItem } from "../types";
 import { GarbaMotion } from "./motion";
@@ -69,7 +70,7 @@ export const Garba: Template = ({ data }) => (
 
       <div className={cn("grb-sign", !data.coverUrl && "grb-sign-alone")}>
         <p className="grb-kind">{[data.typeLabel, data.district].filter(Boolean).join(" · ")}</p>
-        <h1 className="grb-name">{data.name}</h1>
+        <h1 className="grb-name" style={fit(data.name)}>{data.name}</h1>
         {data.description && <p className="grb-intro">{data.description}</p>}
       </div>
     </header>

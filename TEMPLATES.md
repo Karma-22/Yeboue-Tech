@@ -1,8 +1,8 @@
 # Yéboué Tech — les modèles de page
 
-Dix modèles existent déjà. Ce fichier décrit les **70 nouveaux**, soit **80 au total**. C'est la feuille de route : chaque modèle est construit à partir de sa ligne ci-dessous, et son état est noté dans le tableau de la fin.
+**Décision du 29 novembre 2026 : on vise 20 modèles, plus 80.** Ils existent tous les vingt : les dix premiers (redessinés), les sept suivants (11 à 17), et **Marbre** (22), **Crépuscule** (45) et **Clef** (61). Les autres fiches de ce fichier restent comme **réserve d'idées**, pour plus tard. L'état de chacun est dans le tableau de la fin.
 
-Sur 1 000 établissements, dix modèles se reconnaissent tout de suite. Avec 80, et une couleur libre pour chacun, deux voisins ont très peu de chances de se ressembler.
+Vingt modèles soignés se vérifient un par un. Et avec des couleurs, des dégradés et des polices libres (ARCHITECTURE.md, section 10.1), chacun prend beaucoup de visages.
 
 ---
 
@@ -16,12 +16,14 @@ Un modèle n'est pas une couleur de plus. Chacun a **son idée**, et trois chose
 
 Deux modèles ne partagent jamais ces trois choses à la fois.
 
+**Rien qui « fasse IA »** (règle du fondateur, 29 novembre 2026). Un modèle part d'un **objet ou d'un métier** (le ticket de caisse, le gbaka, l'enseigne peinte, le gril) et se dessine en aplats francs, en traits, en matières. Sont bannis : les particules et points qui scintillent, les halos et lueurs floues, le verre dépoli, le dégradé d'office, la pastille avec un point de couleur, l'étiquette en capitales espacées au-dessus du titre, les photos inclinées en éventail, les bordures en dégradé. L'animation signature d'un modèle connu (l'impression du ticket de Carnet) ne s'enlève jamais.
+
 ## Ce que tous les modèles partagent
 
-- **La couleur du gérant.** Elle devient l'encre principale du modèle, quel qu'il soit. Le texte posé dessus reste lisible : c'est calculé. Chaque modèle a aussi une couleur conseillée, celle de sa vignette.
+- **Les couleurs du gérant.** Une couleur principale, et s'il le veut le fond, les cartes, le texte, le bandeau, la seconde couleur, des dégradés et des polices. Le texte reste lisible quoi qu'il choisisse : c'est calculé. Chaque modèle a aussi une couleur conseillée, celle de sa vignette.
 - **Le panier, la fiche d'un article, la commande et son suivi.** Ils sont les mêmes partout : le client n'a rien à réapprendre d'un restaurant à l'autre.
 - **Les mêmes données.** Changer de modèle ne fait rien perdre : la carte suit.
-- **La rapidité.** La carte se lit d'abord, les animations arrivent ensuite. Un modèle n'envoie au téléphone que ses propres styles et sa propre police, pas ceux des 79 autres.
+- **La rapidité.** La carte se lit d'abord, les animations arrivent ensuite. Un modèle n'envoie au téléphone que ses propres styles et sa propre police, pas ceux des dix-neuf autres.
 - **Le respect de chacun.** Tout se lit sans animation si le téléphone le demande, tout s'atteint au clavier, et une rupture se voit sans dépendre de la couleur.
 - **Sans photo, le modèle reste beau.** Beaucoup de gérants commenceront sans photos.
 
@@ -29,20 +31,22 @@ Outils : React, Tailwind, GSAP et ses extensions (texte qui se découpe, tracés
 
 ---
 
-## Les dix modèles déjà faits
+## Les dix premiers, redessinés
+
+Même nom et même idée qu'au début ; le dessin, l'animation et toutes les couleurs ont été refaits le 29 novembre 2026.
 
 | N° | Modèle | Son idée |
 |---|---|---|
-| 1 | **Braise** | De grandes photos en cartes, sous une couverture généreuse |
-| 2 | **Ardoise** | Le tableau noir du maquis, écrit à la craie |
-| 3 | **Table d'hôte** | La carte classique sur papier ivoire, tout centré |
-| 4 | **Comptoir** | La nuit : halos de couleur, cocktails en hautes cartes qui glissent |
-| 5 | **Palace** | Sobre et raffiné, les services en volets numérotés |
-| 6 | **Magazine** | Une revue : titre immense, rubriques en chiffres creux |
-| 7 | **Épure** | Presque rien : une liste nette, la plus rapide |
-| 8 | **Marché** | L'affiche du marché : aplats de couleur, étiquettes de prix |
-| 9 | **Carnet** | Le ticket de caisse, qui sort de l'imprimante |
-| 10 | **Vitrine** | Les plats en plein écran, à feuilleter comme des « stories » |
+| 1 | **Braise** | Le gril : une grille couvre la photo et se lève, les catégories sont des brochettes, le prix est planté sur un drapeau |
+| 2 | **Ardoise** | Le tableau noir du maquis : la craie écrit, l'éponge passe, la photo tient par deux aimants |
+| 3 | **Table d'hôte** | La carte reliée : elle s'ouvre comme un livret, les plats sont en médaillon |
+| 4 | **Comptoir** | Le bar, la nuit : les verres pendent et tintent, deux verres glissent sur le zinc, le prix est un sous-verre |
+| 5 | **Palace** | Le hall de l'hôtel : les portes s'ouvrent sur la photo, l'aiguille de l'ascenseur suit la lecture |
+| 6 | **Magazine** | La revue : les pages se feuillettent jusqu'à la couverture, une page se tourne sur chaque photo |
+| 7 | **Épure** | Le plan d'architecte : du papier quadrillé, des cadres tracés, le prix de chaque plat est sa cote |
+| 8 | **Marché** | La caisse du marché : des légumes dessinés y tombent, l'un d'eux roule le long de chaque titre, le prix pend sur un carton |
+| 9 | **Carnet** | Le ticket de caisse : il sort de l'imprimante, ligne après ligne ; les photos s'impriment en noir puis prennent leurs couleurs |
+| 10 | **Vitrine** | La devanture : le rideau de fer se lève, le nom se peint sur la vitre, un store s'ouvre devant chaque plat en plein écran |
 
 ---
 
@@ -123,9 +127,9 @@ Pour les restaurants où l'on s'assoit et où l'on prend son temps.
 **Pour :** gastronomie, restaurants d'hôtel.
 
 ### 22. Marbre
-**L'idée :** marbre sombre et laiton.
-**À l'écran :** un fond de marbre veiné, des filets de laiton, les plats sur des plaques gravées, en lettres capitales.
-**Mouvement :** un reflet passe sur le laiton ; le marbre glisse en profondeur.
+**L'idée :** la table de marbre et le laiton.
+**À l'écran :** la photo en plein écran, une plaque de marbre vissée devant, chaque plat sur une dalle sertie d'un filet de laiton. La pierre est un pochoir (`public/textures/marbre.webp`, fabriqué par `scripts/marble-texture.mjs`) : ses veines prennent la couleur du texte.
+**Mouvement :** le nom se grave lettre après lettre, d'abord en laiton ; la photo de chaque dalle se découvre en biais, comme une pierre qu'on scie, et le filet se sertit autour.
 **Pour :** restaurants haut de gamme, steakhouses, bars d'hôtel.
 
 ### 23. Déco
@@ -273,9 +277,9 @@ Pour les bars, les lounges, les caves.
 **Pour :** bars à cocktails, bars à whisky.
 
 ### 45. Crépuscule
-**L'idée :** le toit-terrasse, de l'heure dorée à la nuit.
-**À l'écran :** un ciel en dégradé, une ville en ombre, des cartes en verre dépoli qui flottent.
-**Mouvement :** le ciel change d'heure à mesure qu'on descend ; les étoiles s'allument.
+**L'idée :** le soir sur la lagune, vu de la terrasse.
+**À l'écran :** un paysage en papier découpé : le soleil, le pont à haubans, l'autre rive, les cocotiers, une pirogue, deux verres sur le bord de la terrasse. Chaque catégorie est un étage de la façade, chaque boisson une fenêtre.
+**Mouvement :** le soleil se couche dans la lagune à mesure qu'on descend, les fenêtres de l'autre rive s'allument, les volets s'ouvrent ; les deux verres trinquent à chaque ajout.
 **Pour :** rooftops, lounges, bars d'hôtel.
 
 ### 46. Formule
@@ -381,9 +385,9 @@ Pour les cafés, les pâtisseries, les salons de thé.
 Pour les services, les guides d'appartement, les lignes sans prix.
 
 ### 61. Clef
-**L'idée :** le tableau des clefs de la réception.
-**À l'écran :** chaque service pend à son crochet sur un porte-clefs ; le numéro de la chambre en grand.
-**Mouvement :** les porte-clefs se balancent quand on les touche.
+**L'idée :** la réception de l'hôtel.
+**À l'écran :** une porte et son trou de serrure, puis le comptoir de bois et sa sonnette. Chaque catégorie est un râtelier, chaque service un porte-clefs numéroté à son crochet.
+**Mouvement :** on regarde par le trou de la serrure, on passe à travers et la chambre apparaît ; on en ressort en descendant. Les porte-clefs se balancent quand ils arrivent, quand on les touche et quand on fait défiler vite.
 **Pour :** hôtels, résidences.
 
 ### 62. Escale
@@ -510,22 +514,35 @@ Des modèles d'auteur, pour tous les types de lieux.
 
 ## Avancement
 
+### Le chantier en cours : 20 modèles, tout modifiable
+
+« Converti » veut dire : aucune couleur de fond, de carte ou de texte écrite en dur, et des polices remplaçables.
+
+| Étape | Modèles | État |
+|---|---|---|
+| 1 | Les couleurs libres, les polices, et **Braise** refait | Fait, accepté par le fondateur |
+| 2 | Ardoise · Table d'hôte · Comptoir · Palace · Magazine · Épure · Marché · Carnet · Vitrine : refaits | Construit, à regarder |
+| 3 | Gbaka · Enseigne · Pagne · Garba · Guirlande · Écolier · Stade : convertis | Construit, à regarder |
+| 4 | Crépuscule · Clef · Marbre : créés | Construit, à regarder |
+
+### La liste d'origine
+
 Les modèles se construisent par lots de cinq. Un modèle est « fait » quand il a été regardé sur téléphone et sur ordinateur, avec et sans photos, avec une couleur claire et une couleur sombre, et que sa vignette est dans la galerie.
 
 | Lot | Modèles | État |
 |---|---|---|
 | — | 1 à 10 | Faits |
 | 1 | 11 Gbaka · 12 Enseigne · 13 Pagne · 14 Garba · 15 Guirlande | Faits |
-| 2 | 16 Écolier · 17 Stade · 18 Titrologie · 19 Kraft · 20 Awalé | À faire |
-| 3 | 21 Grand soir · 22 Marbre · 23 Déco · 24 Herbier · 25 Le Fil | À faire |
-| 4 | 26 Bistrot · 27 Galerie · 28 Primeur · 29 Tison · 30 Carte postale | À faire |
-| 5 | 31 Combo · 32 Panneau · 33 Bento · 34 Arcade · 35 Zellige | À faire |
-| 6 | 36 Pressé · 37 Sorbet · 38 Carton · 39 Stickers · 40 Coursier | À faire |
-| 7 | 41 Néon · 42 Vinyle · 43 Rideau · 44 Étiquette · 45 Crépuscule | À faire |
-| 8 | 46 Formule · 47 Pulse · 48 Radio · 49 Cave · 50 Constellation | À faire |
-| 9 | 51 Grain · 52 Cloche · 53 Aurore · 54 Porcelaine · 55 Fournil | À faire |
-| 10 | 56 Cacao · 57 Bonbon · 58 Rayonnage · 59 Terminal · 60 Instantané | À faire |
-| 11 | 61 Clef · 62 Escale · 63 Départs · 64 Classeur · 65 Souffle | À faire |
-| 12 | 66 Sentier · 67 Lagon · 68 Registre · 69 Annuaire · 70 Plan | À faire |
-| 13 | 71 Suisse · 72 Brut · 73 Bauhaus · 74 Riso · 75 Collage | À faire |
-| 14 | 76 Vitrail · 77 Strates · 78 Bulles · 79 Séance · 80 Atout | À faire |
+| 2 | 16 Écolier · 17 Stade : faits. 18 Titrologie · 19 Kraft · 20 Awalé | En réserve |
+| 3 | 22 Marbre : fait. 21 Grand soir · 23 Déco · 24 Herbier · 25 Le Fil | En réserve |
+| 4 | 26 Bistrot · 27 Galerie · 28 Primeur · 29 Tison · 30 Carte postale | En réserve |
+| 5 | 31 Combo · 32 Panneau · 33 Bento · 34 Arcade · 35 Zellige | En réserve |
+| 6 | 36 Pressé · 37 Sorbet · 38 Carton · 39 Stickers · 40 Coursier | En réserve |
+| 7 | 45 Crépuscule : fait. 41 Néon · 42 Vinyle · 43 Rideau · 44 Étiquette | En réserve |
+| 8 | 46 Formule · 47 Pulse · 48 Radio · 49 Cave · 50 Constellation | En réserve |
+| 9 | 51 Grain · 52 Cloche · 53 Aurore · 54 Porcelaine · 55 Fournil | En réserve |
+| 10 | 56 Cacao · 57 Bonbon · 58 Rayonnage · 59 Terminal · 60 Instantané | En réserve |
+| 11 | 61 Clef : fait. 62 Escale · 63 Départs · 64 Classeur · 65 Souffle | En réserve |
+| 12 | 66 Sentier · 67 Lagon · 68 Registre · 69 Annuaire · 70 Plan | En réserve |
+| 13 | 71 Suisse · 72 Brut · 73 Bauhaus · 74 Riso · 75 Collage | En réserve |
+| 14 | 76 Vitrail · 77 Strates · 78 Bulles · 79 Séance · 80 Atout | En réserve |

@@ -4,7 +4,7 @@ import { ItemTrigger, QuickAdd } from "@/components/public/menu-shell";
 import { cn } from "@/lib/utils/cn";
 import { formatPhone } from "@/lib/utils/phone";
 import { TemplateStyle } from "../kit/style";
-import { byPhoto } from "../kit/text";
+import { byPhoto, fit } from "../kit/text";
 import { bareAmount, ContactLinks, LanguageLink, navOf, Photo, placeOf, PoweredBy, priceOf, sectionId } from "../parts";
 import type { Template, TemplateData, TemplateItem } from "../types";
 import { EnseigneMotion } from "./motion";
@@ -41,7 +41,7 @@ export const Enseigne: Template = ({ data }) => (
         </div>
       </div>
       <p className="ens-ribbon">{[data.typeLabel, data.district].filter(Boolean).join(" · ")}</p>
-      <h1 className="ens-name">{data.name}</h1>
+      <h1 className="ens-name" style={fit(data.name)}>{data.name}</h1>
       {data.description && (
         <p className="ens-slogan">
           <span aria-hidden="true" className="ens-arrow" />

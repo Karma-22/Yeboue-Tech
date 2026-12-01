@@ -1,5 +1,6 @@
 import "server-only";
 
+import { newTableCode } from "@/lib/orders/table-code";
 import { assertWritable, db, many } from "./core";
 import type { Table, Zone } from "./types";
 
@@ -48,9 +49,28 @@ export async function createZone(
   batch.set(zoneRef, { name, position: Date.now() });
   for (let index = 1; index <= count; index += 1) {
     const number = start + index;
-    batch.set(tables(establishmentId).doc(), { zoneId: zoneRef.id, number, label: `${name} — ${unit} ${number}` });
+    batch.set(tables(establishmentId).doc(), { zoneId: zoneRef.id, number, label: `${name} — ${unit} ${number}`, code: newTableCode() });
   }
   await batch.commit();
+}
+
+/** Donne un code aux tables qui n'en ont pas encore : celles créées avant le 29 novembre 2026. Rend leur nombre. */
+export async function protectTables(establishmentId: string): Promise<number> {
+  await assertWritable();
+  const bare = (await tables(establishmentId).get()).docs.filter((doc) => !(doc.data() as Table).code);
+  const batch = db().batch();
+  bare.forEach((doc) => batch.update(doc.ref, { code: newTableCode() }));
+  await batch.commit();
+  return bare.length;
+}
+
+/** Change le code d'une table : son ancien QR Code cesse de marcher. Faux si la table n'existe pas. */
+export async function renewTableCode(establishmentId: string, tableId: string): Promise<boolean> {
+  await assertWritable();
+  const ref = tables(establishmentId).doc(tableId);
+  if (!(await ref.get()).exists) return false;
+  await ref.update({ code: newTableCode() });
+  return true;
 }
 
 /** Supprime une zone et ses tables. Leurs QR Codes cessent alors de fonctionner. */

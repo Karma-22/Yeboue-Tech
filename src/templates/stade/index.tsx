@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { CategoryNav } from "@/components/public/category-nav";
 import { ItemTrigger, QuickAdd } from "@/components/public/menu-shell";
 import { TemplateStyle } from "../kit/style";
-import { byPhoto, two } from "../kit/text";
+import { byPhoto, fit, two } from "../kit/text";
 import { ContactLinks, LanguageLink, navOf, Photo, placeOf, PoweredBy, priceOf, sectionId } from "../parts";
 import type { Template } from "../types";
 import { StadeMotion } from "./motion";
@@ -120,7 +120,7 @@ export const Stade: Template = ({ data }) => {
           )}
           <div className="std-panel">
             <p className="std-kind">{[data.typeLabel, data.district].filter(Boolean).join(" · ")}</p>
-            <h1 className="std-name">{data.name}</h1>
+            <h1 className="std-name" style={fit(data.name)}>{data.name}</h1>
             {data.description && <p className="std-intro">{data.description}</p>}
             <div className="std-score">
               <p className="std-side">

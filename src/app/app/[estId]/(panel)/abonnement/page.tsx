@@ -43,7 +43,7 @@ export default async function SubscriptionPage({ params }: PageProps<"/app/[estI
           <PlanSwitcher establishmentId={estId} plan={subscription.plan} locked={!trial} />
           <p className="mt-3 text-sm text-fg-muted">
             {trial
-              ? "Pendant l'essai, vous changez d'offre d'un geste, autant de fois que vous voulez."
+              ? "Pendant l'essai, tout est ouvert, quelle que soit l'offre. Choisissez celle que vous garderez ensuite : vous en changez d'un geste, autant de fois que vous voulez."
               : "Pour changer d'offre, indiquez-le au moment de votre prochain paiement."}
           </p>
         </Section>

@@ -19,6 +19,10 @@ export type EmailHealth =
   | "envoi-pas-active"
   | "expediteur-inconnu"
   | "expediteur-non-verifie"
+  /** La clé et le compte sont bons, mais la clé n'a pas le droit de lire les expéditeurs. */
+  | "pret-expediteur-non-controle"
+  /** Brevo connaît la clé, mais elle n'a pas le droit de lire le compte : rien ne peut être contrôlé d'ici. */
+  | "non-controlable"
   | "brevo-injoignable";
 
 interface BrevoAccount {
@@ -40,6 +44,8 @@ async function ask<T>(path: "account" | "senders", key: string): Promise<Answer<
     if (response.ok) return { ok: true, data: (await response.json()) as T };
 
     const { code = "", message = "" } = (await response.json().catch(() => ({}))) as { code?: string; message?: string };
+    // Une clé « restreinte » qui n'a pas ce droit : ce n'est ni une mauvaise clé, ni un compte fermé.
+    if (/access denied for resource/i.test(message)) return { ok: false, state: "non-controlable" };
     if (code === "account_under_validation") return { ok: false, state: "compte-en-validation" };
     // Brevo répond « 401 » dans deux cas bien différents : la clé est fausse, ou l'adresse du serveur est bloquée.
     if (response.status === 401) {
@@ -63,7 +69,7 @@ export async function inspectEmail(): Promise<EmailHealth> {
   if (account.data.relay?.enabled === false) return "envoi-pas-active";
 
   const senders = await ask<BrevoSenders>("senders", config.key);
-  if (!senders.ok) return senders.state;
+  if (!senders.ok) return senders.state === "non-controlable" ? "pret-expediteur-non-controle" : senders.state;
   const sender = senders.data.senders?.find((entry) => entry.email?.toLowerCase() === config.sender.toLowerCase());
   if (!sender) return "expediteur-inconnu";
   return sender.active ? "pret" : "expediteur-non-verifie";

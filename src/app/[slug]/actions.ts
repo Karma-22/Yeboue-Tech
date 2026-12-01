@@ -1,100 +1,66 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
-import type { PlaceOrderResult } from "@/components/public/menu-shell";
 import { isLockedError } from "@/lib/db/core";
-import { getMenu } from "@/lib/db/menu";
-import { createOrder, createReview, getOrder, getReviewOf } from "@/lib/db/orders";
-import { buildOrderLines, MAX_LINES, MAX_QUANTITY, type CartError } from "@/lib/orders/rules";
+import { createReview, getOrder, nudgeOrder, setOrderStatus, TransitionError } from "@/lib/db/orders";
+import { getTab, getTabOrders } from "@/lib/db/tabs";
 import { loadPublicPage } from "@/lib/public/load";
 import { publicView } from "@/lib/public/view";
-import { allow, clientKey } from "@/lib/utils/rate-limit";
+import { notifyStaff } from "@/lib/push/notify";
+import { allow, clientKey, deviceKey, deviceTag } from "@/lib/utils/rate-limit";
 
-/* Ce que les clients d'un établissement peuvent faire sans compte : commander et laisser un avis. */
+/*
+ * Ce que les clients d'un établissement font sans compte sur la page de suivi :
+ * annuler, relancer, laisser un avis. Choisir et envoyer passent par /api/table.
+ */
 
-/** Quand l'alarme a verrouillé la base (REPONSES.md, section J), la carte reste lisible mais rien ne s'enregistre. */
-const LOCKED_MESSAGE = "Les commandes en ligne sont suspendues un instant. Appelez un serveur pour commander.";
+const MINUTE = 60_000;
 
-const cartSchema = z
-  .array(z.object({ itemId: z.string().min(1).max(64), quantity: z.number().int().min(1).max(MAX_QUANTITY) }))
-  .min(1)
-  .max(MAX_LINES);
+export type GuestResult = { ok: true } | { ok: false; reason: "late" | "wait" | "error" };
 
-function cartMessage(error: CartError, name: string | undefined): string {
-  const item = name ? `« ${name} »` : "Un article";
-  switch (error) {
-    case "empty":
-      return "Votre panier est vide.";
-    case "too-large":
-      return "Ce panier est trop gros pour être envoyé d'un coup. Appelez un serveur.";
-    case "unavailable":
-      return `${item} vient de tomber en rupture. Retirez-le de votre panier.`;
-    case "no-price":
-      return `${item} ne se commande pas en ligne.`;
-    case "unknown-item":
-      return "La carte vient de changer. Rechargez la page, puis recommencez.";
+/** La table annule sa commande. Seulement tant que personne ne l'a acceptée. */
+export async function cancelOrder(slug: string, orderId: string): Promise<GuestResult> {
+  if (!allow(`cancel:${await clientKey()}`, 60, MINUTE)) return { ok: false, reason: "wait" };
+  const page = await loadPublicPage(slug);
+  if (!page) return { ok: false, reason: "error" };
+  try {
+    const order = await setOrderStatus(page.establishment.id, String(orderId), "cancelled", { by: "guest" });
+    after(() => notifyStaff(order, "cancelled"));
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof TransitionError) return { ok: false, reason: "late" };
+    if (isLockedError(error)) return { ok: false, reason: "error" };
+    throw error;
   }
 }
 
-/**
- * Enregistre la commande d'une table. Le navigateur n'envoie que des
- * identifiants et des quantités : les prix sont relus ici (ARCHITECTURE.md §6.5).
- */
-export async function placeOrder(
-  slug: string,
-  tableNumber: number,
-  cart: unknown,
-  note: unknown,
-): Promise<PlaceOrderResult> {
-  if (!allow(`order:${await clientKey()}`, 6, 60_000)) {
-    return { ok: false, message: "Trop de commandes à la suite. Patientez une minute." };
-  }
-  const parsed = cartSchema.safeParse(cart);
-  if (!parsed.success) return { ok: false, message: "Votre panier n'a pas pu être lu. Rechargez la page." };
-
+/** Personne n'a répondu : le client relance le personnel. Le serveur décide si ce n'est pas trop tôt. */
+export async function nudge(slug: string, orderId: string): Promise<GuestResult> {
+  if (!allow(`nudge:${await clientKey()}`, 60, MINUTE)) return { ok: false, reason: "wait" };
   const page = await loadPublicPage(slug);
-  if (!page) return { ok: false, message: "Cet établissement est introuvable." };
-  const { establishment } = page;
-  if (publicView(establishment, true).ordering !== "table") {
-    return { ok: false, message: "La commande sur place n'est pas disponible pour le moment." };
-  }
-  const table = page.tables.find((entry) => entry.number === tableNumber);
-  if (!table) return { ok: false, message: "Cette table n'existe plus. Scannez de nouveau le QR Code." };
-
-  // La carte est relue dans la base, et non dans le cache : une rupture décidée à l'instant compte.
-  const { items } = await getMenu(establishment.id);
-  const built = buildOrderLines(parsed.data, items);
-  if ("error" in built) {
-    const name = items.find((item) => item.id === built.itemId)?.name;
-    return { ok: false, message: cartMessage(built.error, name) };
-  }
-
+  if (!page) return { ok: false, reason: "error" };
   try {
-    const order = await createOrder({
-      establishmentId: establishment.id,
-      tableId: table.id,
-      tableLabel: table.label,
-      lines: built.lines,
-      total: built.total,
-      note: typeof note === "string" ? note.trim().slice(0, 200) : "",
-    });
-    return { ok: true, orderId: order.id };
+    const order = await nudgeOrder(page.establishment.id, String(orderId));
+    if (!order) return { ok: false, reason: "wait" };
+    after(() => notifyStaff(order, "nudge"));
+    return { ok: true };
   } catch (error) {
-    if (isLockedError(error)) return { ok: false, message: LOCKED_MESSAGE };
+    if (isLockedError(error)) return { ok: false, reason: "error" };
     throw error;
   }
 }
 
 const reviewSchema = z.object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().max(500) });
 
-/** L'avis d'un client sur sa commande, une fois servie. Un seul par commande. */
+/** L'avis d'un client, une fois servi. Un par téléphone et par addition. `id` : l'addition, ou une commande d'avant les additions. */
 export async function sendReview(
   slug: string,
-  orderId: string,
+  id: string,
   rating: unknown,
   comment: unknown,
 ): Promise<{ ok: boolean; message: string }> {
-  if (!allow(`review:${await clientKey()}`, 5, 60_000)) return { ok: false, message: "Patientez une minute." };
+  if (!allow(`review:${await clientKey()}`, 60, MINUTE)) return { ok: false, message: "Patientez une minute." };
   const parsed = reviewSchema.safeParse({ rating, comment });
   if (!parsed.success) return { ok: false, message: "Choisissez une note de 1 à 5." };
 
@@ -102,12 +68,16 @@ export async function sendReview(
   if (!page || !publicView(page.establishment, false).reviews) {
     return { ok: false, message: "Les avis ne sont pas ouverts ici." };
   }
-  const order = await getOrder(page.establishment.id, orderId);
-  if (!order || order.status !== "served") return { ok: false, message: "Vous pourrez donner votre avis une fois servi." };
-  if (await getReviewOf(page.establishment.id, orderId)) return { ok: false, message: "Votre avis est déjà enregistré. Merci !" };
+  const establishmentId = page.establishment.id;
+  const tab = await getTab(establishmentId, String(id));
+  const order = tab ? null : await getOrder(establishmentId, String(id));
+  const served = tab ? tab.status === "paid" || (await getTabOrders(tab)).some((one) => one.status === "served") : order?.status === "served";
+  if (!served) return { ok: false, message: "Vous pourrez donner votre avis une fois servi." };
 
   try {
-    await createReview(page.establishment.id, { ...parsed.data, orderId });
+    const review = { ...parsed.data, orderId: order?.id ?? null, ...(tab ? { tabId: tab.id } : {}) };
+    const isNew = await createReview(establishmentId, `${tab?.id ?? order!.id}-${deviceTag(await deviceKey())}`, review);
+    if (!isNew) return { ok: false, message: "Votre avis est déjà enregistré. Merci !" };
   } catch (error) {
     if (isLockedError(error)) return { ok: false, message: "Les avis sont suspendus un instant. Réessayez plus tard." };
     throw error;

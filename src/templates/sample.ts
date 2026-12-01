@@ -2,6 +2,9 @@ import type { StaticImageData } from "next/image";
 import type { EstablishmentType } from "@/lib/db/types";
 import barLounge from "@/assets/photos/bar-lounge.jpg";
 import barCocktails from "@/assets/photos/bar-cocktails.jpg";
+import beerCounter from "@/assets/photos/boisson-biere-comptoir.jpg";
+import beerCold from "@/assets/photos/boisson-biere-fraiche.jpg";
+import beers from "@/assets/photos/boisson-bieres.jpg";
 import bissap from "@/assets/photos/boisson-bissap.jpg";
 import redCocktail from "@/assets/photos/cocktail-rouge.jpg";
 import greenCocktail from "@/assets/photos/cocktail-vert.jpg";
@@ -12,6 +15,7 @@ import grill from "@/assets/photos/maquis-poisson-braise.jpg";
 import alloco from "@/assets/photos/plat-alloco.jpg";
 import skewers from "@/assets/photos/plat-brochettes.jpg";
 import foutou from "@/assets/photos/plat-foutou.jpg";
+import chicken from "@/assets/photos/plat-poulet-braise.jpg";
 import rice from "@/assets/photos/plat-riz-gras.jpg";
 import livingRoom from "@/assets/photos/residence-salon.jpg";
 import restaurant from "@/assets/photos/restaurant-service.jpg";
@@ -78,7 +82,7 @@ export const SAMPLES: Record<EstablishmentType, Sample> = {
           { name: "Bissap maison", description: "Fleurs d'hibiscus, menthe fraîche. Le verre.", price: 1000, photo: bissap },
           { name: "Jus de gingembre", description: "Gnamakoudji pressé le matin. Le verre.", price: 1000 },
           { name: "Eau minérale", description: "La grande bouteille.", price: 1000 },
-          { name: "Bière locale", description: "La bouteille de 66 cl, bien fraîche.", price: 1500 },
+          { name: "Bière locale", description: "La bouteille de 66 cl, bien fraîche.", price: 1500, photo: beerCold },
         ],
       },
     ],
@@ -98,7 +102,7 @@ export const SAMPLES: Record<EstablishmentType, Sample> = {
         items: [
           { name: "Poisson braisé", description: "Carpe, oignons, tomates, piment. Prix selon la taille.", price: 4500, photo: grill },
           { name: "Brochettes de poulet", description: "Servies avec du riz gras.", price: 3500, photo: skewers },
-          { name: "Poulet braisé", description: "Le demi-poulet, mariné à la moutarde.", price: 5000 },
+          { name: "Poulet braisé", description: "Le demi-poulet, mariné à la moutarde.", price: 5000, photo: chicken },
           { name: "Choukouya de mouton", description: "Épicé au kankankan. La portion.", price: 4000, soldOut: true },
         ],
       },
@@ -116,7 +120,7 @@ export const SAMPLES: Record<EstablishmentType, Sample> = {
         items: [
           { name: "Bissap maison", description: "Le verre.", price: 500, photo: bissap },
           { name: "Gnamakoudji", description: "Jus de gingembre. Le verre.", price: 500 },
-          { name: "Bière 66 cl", description: "Bien glacée.", price: 1000 },
+          { name: "Bière 66 cl", description: "Bien glacée.", price: 1000, photo: beers },
           { name: "Sucrerie", description: "La bouteille de 30 cl.", price: 500 },
         ],
       },
@@ -144,8 +148,8 @@ export const SAMPLES: Record<EstablishmentType, Sample> = {
       {
         name: "Bières et softs",
         items: [
-          { name: "Bière pression", description: "Le demi, 25 cl.", price: 2000 },
-          { name: "Bière en bouteille", description: "33 cl, locale ou importée.", price: 2500 },
+          { name: "Bière pression", description: "Le demi, 25 cl.", price: 2000, photo: beerCounter },
+          { name: "Bière en bouteille", description: "33 cl, locale ou importée.", price: 2500, photo: beers },
           { name: "Bissap maison", description: "Sans alcool. Le verre.", price: 1500, photo: bissap },
           { name: "Eau pétillante", description: "La bouteille de 50 cl.", price: 1500 },
         ],

@@ -58,7 +58,7 @@ L'adresse imprimée dans chaque QR contient ton nom de domaine. Il faut donc l'a
 ## C. L'essai gratuit et les offres
 
 ### Que contient l'essai de 14 jours ?
-Tout : le menu et la commande. Le gérant ajoute lui-même ses photos, pose ses QR, et teste en conditions réelles. À la fin, il choisit l'offre « Menu » ou « Menu + Commande ».
+Tout : le menu et la commande. Le gérant ajoute lui-même ses photos, pose ses QR, et teste en conditions réelles. (Confirmé le 29 novembre 2026 : pendant l'essai, tout est ouvert, quelle que soit l'offre choisie.) À la fin, il choisit l'offre « Menu » ou « Menu + Commande ».
 
 ### Et le photographe ?
 C'est une option à part, que le gérant peut commander à tout moment, pendant ou après l'essai.
@@ -172,7 +172,7 @@ Le restaurant d'exemple et ses deux comptes sont déjà enregistrés. (Si un jou
 | Le site vitrine | http://localhost:3000 | — |
 | Un modèle de page | http://localhost:3000/apercu/braise | — |
 | Le restaurant d'exemple, côté client | http://localhost:3000/le-palmier | — |
-| Le même, depuis la table 3 (avec la commande) | http://localhost:3000/le-palmier/t/3 | — |
+| Le même, depuis une table (avec la commande) | Dans **Tables et QR Codes**, touchez un numéro : l'adresse contient le code secret de la table | — |
 | Le tableau de bord du gérant | http://localhost:3000/connexion | `gerant@demo.test` / `demo-1234` |
 | L'administration (vous) | http://localhost:3000/admin | `admin@demo.test` / `demo-1234` |
 
@@ -185,25 +185,35 @@ Pour passer d'un compte à l'autre, déconnectez-vous d'abord (ou ouvrez une fen
 1. Il touche « Créer mon menu » sur le site : il arrive sur l'inscription, plus sur WhatsApp.
 2. Il saisit son nom, son numéro, son e-mail, un mot de passe.
 3. Il reçoit un code à six chiffres et le tape dans les six cases animées. En local, aucun e-mail ne part : le code est affiché sur la page.
-4. Quatre écrans : **son établissement** (nom, type, quartier, WhatsApp), **l'apparence** (un des dix modèles, sa couleur, son logo, sa photo), **sa carte** (il peut partir d'une carte d'exemple), **son offre**.
+4. Quatre écrans : **son établissement** (nom, type, quartier, WhatsApp), **l'apparence** (un des vingt modèles, ses couleurs, ses polices, son logo, sa photo), **sa carte** (il peut partir d'une carte d'exemple), **son offre**.
 5. Sur le dernier écran, il choisit son offre et confirme son numéro WhatsApp. **Il ne paie rien** : l'essai de 14 jours démarre, sa page est en ligne, son QR Code est prêt.
 
-### Les dix modèles
+### Les vingt modèles
 
 | Modèle | Son idée |
 |---|---|
-| **Braise** | De grandes photos en cartes, sous une couverture généreuse |
-| **Ardoise** | Le tableau noir du maquis, écrit à la craie |
-| **Table d'hôte** | La carte classique sur papier ivoire |
-| **Comptoir** | La nuit : fond sombre, cocktails en grand |
-| **Palace** | Sobre et raffiné, les services en volets (hôtels) |
-| **Magazine** | Une mise en page de revue, en grands titres |
-| **Épure** | Presque rien : une liste nette, très rapide |
-| **Marché** | Des aplats de couleur, des étiquettes de prix |
-| **Carnet** | Le ticket de caisse, qui sort de l'imprimante |
-| **Vitrine** | Les plats en plein écran, à feuilleter comme des « stories » |
+| **Braise** | Le gril : la grille se lève sur la photo, le prix est planté sur un drapeau |
+| **Ardoise** | Le tableau noir du maquis : la craie écrit, l'éponge passe |
+| **Table d'hôte** | La carte reliée, qui s'ouvre comme un livret |
+| **Comptoir** | Le bar la nuit : les verres glissent, le prix est un sous-verre |
+| **Palace** | Les portes du palace s'ouvrent, l'aiguille de l'ascenseur montre l'étage |
+| **Magazine** | Une revue qu'on feuillette, avec sa couverture et son code-barres |
+| **Épure** | Le plan d'architecte : le prix est une cote |
+| **Marché** | Des légumes dessinés tombent dans la caisse du marché |
+| **Carnet** | Le ticket de caisse, qui sort de l'imprimante ligne après ligne |
+| **Vitrine** | La devanture : le rideau se lève, un store s'ouvre devant chaque plat |
+| **Gbaka** | La carrosserie peinte du minibus |
+| **Enseigne** | L'enseigne peinte à la main, les prix en étoile |
+| **Pagne** | Le wax, des cartes cousues |
+| **Garba** | De grandes assiettes rondes sur la toile cirée |
+| **Guirlande** | Le marché de nuit, sous sa guirlande d'ampoules |
+| **Écolier** | Le cahier d'écolier, les prix entourés en rouge |
+| **Stade** | Le jour de match : tableau à volets, numéros de maillot |
+| **Marbre** | La table de marbre, des dalles serties de laiton (restaurants chics) |
+| **Crépuscule** | Le soir sur la lagune, une fenêtre par boisson (bars, lounges) |
+| **Clef** | On entre par le trou de la serrure, un porte-clefs par service (hôtels, résidences) |
 
-Chaque modèle a sa mise en page, ses polices et ses animations. La couleur choisie par le gérant s'applique à n'importe lequel : le texte posé dessus reste lisible, c'est calculé. Sur la page d'aperçu, les pastilles du bandeau changent la couleur, et les flèches passent d'un modèle à l'autre.
+Chaque modèle a sa mise en page, ses polices et ses animations. Toutes leurs couleurs se changent (fond, cartes, texte, bandeau, boutons) : le texte reste lisible, c'est calculé. Sur la page d'aperçu, les pastilles du bandeau changent la couleur, et les flèches passent d'un modèle à l'autre.
 
 ### Ce que le gérant peut faire ensuite
 
@@ -249,7 +259,7 @@ Fichiers lus : [Transcription debat yeboue tech.md](Transcription%20debat%20yebo
 
 **Verdict : on garde Firebase.**
 
-- **Tout est construit et testé sur Firestore** : comptes, menus, 17 modèles, commandes en direct, administration. Passer à PostgreSQL voudrait dire réécrire l'accès aux données, les règles de sécurité, le temps réel et les tests, soit plusieurs semaines sans gagner un seul client.
+- **Tout est construit et testé sur Firestore** : comptes, menus, 20 modèles, commandes en direct, administration. Passer à PostgreSQL voudrait dire réécrire l'accès aux données, les règles de sécurité, le temps réel et les tests, soit plusieurs semaines sans gagner un seul client.
 - **Vous maîtrisez Firebase**, vous ne voulez pas de Supabase, et PostgreSQL demande un service de plus à administrer, ainsi qu'un temps réel des commandes à reconstruire.
 - **Le coût reste faible à votre échelle.** Firestore offre un quota gratuit chaque jour (de l'ordre de 50 000 lectures et 20 000 écritures, à vérifier au lancement). La page d'un établissement est gardée en cache : elle ne relit la base qu'après une modification du menu.
 
@@ -488,7 +498,11 @@ Ouvrir `https://yeboue-tech.vercel.app/api/health` et lire le mot écrit après 
 | `envoi-pas-active` | Brevo n'a pas ouvert l'envoi sur ce compte neuf | Ouvrir un ticket au support depuis le compte Brevo |
 | `expediteur-inconnu` | L'adresse n'est pas dans les expéditeurs de Brevo | L'ajouter dans Expéditeurs |
 | `expediteur-non-verifie` | L'adresse n'est pas confirmée | Entrer le code envoyé par Brevo |
+| `pret-expediteur-non-controle` | La clé et le compte sont bons, mais la clé n'a pas le droit de lire les expéditeurs | Essayer une inscription |
+| `non-controlable` | La clé est bonne, mais elle n'a pas le droit de lire le compte | Brevo → Clés API → « ⋯ » → Modifier → **Compte : Lecture** |
 | `brevo-injoignable` | Brevo n'a pas répondu | Réessayer cinq minutes plus tard |
+
+**Les droits de la clé** (Brevo les demande à sa création) : accès **Restreint**, avec **E-mails transactionnels : Tout** et **Compte : Lecture**, le reste sur Aucun. Expiration : **aucune**. Brevo coupe quand même une clé qui n'a fait aucun appel réussi pendant 90 jours, et prévient 7 jours avant ; ouvrir `/api/health` compte comme un appel.
 
 Après **tout** changement de variable dans Vercel, il faut refaire une mise en ligne (Deployments → la plus récente → « Redeploy ») : la version en ligne garde les variables qu'elle avait à sa construction.
 
@@ -496,7 +510,7 @@ Après **tout** changement de variable dans Vercel, il faut refaire une mise en 
 
 ## L. Les modèles : vingt au lieu de quatre-vingts, et des couleurs vraiment libres (29 novembre 2026)
 
-**C'est une proposition, en attente de l'accord du fondateur. Rien n'est codé.**
+**Accord donné le 29 novembre 2026** : commencer par les couleurs libres et Braise (1A), créer Crépuscule, Clef et Marbre (2A), garder le nom et l'idée des dix anciens (3A), ajouter les en-têtes de sécurité (4A). Tout est construit ; voir L.8 à L.10. Rien n'est en ligne avant « publie ».
 
 ### L.1 Vingt modèles, est-ce une bonne idée ?
 
@@ -555,7 +569,7 @@ Les trois suivants de la liste (Titrologie, Kraft, Awalé) sont tous pour les ma
 
 | N° | Modèle | Pour |
 |---|---|---|
-| 45 | **Crépuscule** : un ciel en dégradé, des cartes en verre | Bars, lounges, rooftops |
+| 45 | **Crépuscule** : le soir sur la lagune, en papier découpé | Bars, lounges, rooftops |
 | 61 | **Clef** : le tableau des clefs de la réception | Hôtels, résidences |
 | 22 | **Marbre** : marbre sombre et filets de laiton | Restaurants haut de gamme |
 
@@ -571,6 +585,314 @@ Plus tard. Les premiers gérants montreront ce qui leur manque. D'ici là, tous 
 4. Crépuscule, Clef et Marbre : vingt modèles.
 
 Chaque étape s'arrête sur une version à regarder.
+
+### L.8 Changer les polices sans alourdir le site, est-ce possible ?
+
+Oui, parce que le téléphone du client ne télécharge **que les polices choisies**, jamais la liste.
+
+- **32 polices** libres (Google Fonts), hébergées sur notre site : modernes, manuscrites, élégantes, d'affiche, rondes, machine à écrire. Une pour les **titres**, une pour les **textes** ; pour les textes, seules celles qui se lisent en petit sont proposées.
+- **Le poids** : de 10 à 50 Ko par police, téléchargée une seule fois puis gardée par le téléphone. Une photo de plat en pèse autant.
+- Dans l'écran Apparence, chaque nom s'affiche dans sa police grâce à un **extrait** de 2 à 10 Ko, qui ne contient que les lettres de la phrase d'exemple ; et seuls ceux du style affiché sont chargés.
+- La police choisie vaut pour **toute la page du restaurant** : titres, textes, fiche d'un plat et panier. Elle ne touche pas au site de Yéboué Tech ni au tableau de bord.
+
+### L.9 Ce qui a été construit (étape 1)
+
+| Réglage | Détail |
+|---|---|
+| **Palettes** | 16 en aplats, 3 avec dégradé, plus « Celle du modèle » ; un clic change tout |
+| **Couleurs libres** | Principale, bandeau, seconde, fond, cartes, texte : carré de nuances, barre de teintes, code (`#FFFFFF`, `F2622E`, `FFF`), pipette quand le navigateur l'a |
+| **Dégradés** | Fond, bandeau, boutons : deux ou trois couleurs, huit directions. Éteints tant que le gérant ne les allume pas |
+| **Polices** | Titres et textes |
+| **Garde-fou** | Le texte reste lisible quoi qu'on choisisse, et l'écran dit ce qui a été ajusté |
+| **Aperçu** | Il suit chaque geste sans se recharger ; sur téléphone, il s'ouvre par un bouton |
+
+**Braise** est refait, en deux fois. La première version (étincelles, lueurs, éventail de photos) a été refusée par le fondateur : « ça fait trop IA ». La seconde part d'un objet, **le gril** : une grille posée sur la photo se lève à l'arrivée et redescend quand on s'en va ; chaque catégorie est une brochette dont les morceaux s'enfilent ; le prix est planté dans le plat sur un petit drapeau, qui s'agite quand on l'ajoute au panier. Que des aplats. La règle « rien qui fasse IA » est dans TEMPLATES.md.
+
+### L.10 Ce qui a été construit ensuite (étapes 2 à 4)
+
+**Réponse du fondateur** : le gril est accepté (« Parfait »). Demandes : la photo sur tout le haut de page, avec la grille ; plus de bloc sans images ; le fond de **tous** les modèles modifiable ; Épure moins simple ; de meilleures animations pour les anciens ; les trois nouveaux.
+
+| Demande | Ce qui a été fait |
+|---|---|
+| Braise | La photo occupe tout le haut de page, sur téléphone et sur ordinateur, et la grille s'ouvre dessus. La planche a disparu : un plat sans photo a une tuile de couleur, son nom écrit en grand |
+| Le fond de tous les modèles | Les vingt modèles lisent les couleurs du gérant : fond, cartes, texte, bandeau, seconde couleur, dégradés, polices. Un test vérifie que le texte reste lisible sur chacun avec chaque couleur proposée |
+| Les dix anciens | Redessinés à partir d'un objet, chacun avec sa propre animation (tableau de la partie H). Plus aucune lueur, pastille, bande qui défile ni verre dépoli. Carnet garde son impression |
+| Les trois nouveaux | Marbre, Crépuscule, Clef : vingt modèles |
+| Les vignettes | Treize refaites ; chaque modèle a sa photo de couverture, pour que la galerie ne montre pas cinq fois la même |
+
+Ce que le téléphone télécharge reste léger : un modèle n'envoie que ses styles, sa police et son dessin. La pierre de Marbre pèse 53 Ko, téléchargés seulement sur ce modèle.
+
+---
+
+## M. La commande, de bout en bout (29 novembre 2026)
+
+Ce qui se passe quand un client touche « + », puis « Envoyer la commande ». Tout a été lu dans le code **et** joué pour de vrai sur la base de démonstration, avec un client et un gérant dans deux fenêtres. Rien n'a encore été essayé en ligne, sur le vrai Firebase.
+
+### M.1 Le chemin normal (offre Menu + Commande, QR Code d'une table)
+
+| Étape | Où | Ce qui se passe |
+|---|---|---|
+| 1 | Téléphone du client | Il scanne le QR de sa table : `/le-palmier/t/7-k3f9x2` (le numéro, et le code secret). La page sait que c'est « Salle — Table 7 » |
+| 2 | Téléphone du client | « + » : le plat va dans le panier. **Rien ne part** : le panier vit seulement dans son téléphone |
+| 3 | Téléphone du client | « Voir mon panier » : quantités, remarque (« sans piment »), total |
+| 4 | Téléphone → serveur | « Envoyer la commande » : le téléphone envoie **quels plats, combien, et la remarque**. Jamais de prix |
+| 5 | Serveur | Il contrôle : pas trop d'envois à la suite ; établissement en ligne ; offre et abonnement qui permettent la commande ; table existante ; chaque plat existant, en stock, avec un prix |
+| 6 | Serveur | Il relit les prix dans la base et calcule le total lui-même : un client ne peut pas changer un prix |
+| 7 | Serveur → base | En une seule opération : la commande est écrite (table, plats, prix du moment, total, remarque, état « Nouvelle »), et le compteur du jour prend +1 commande et le montant |
+| 8 | Écran « Commandes » | Il écoute la base en direct : la carte apparaît toute seule. Mesuré : **0,3 seconde** en local |
+| 9 | Personnel | Accepter → Prête → Servie, ou Refuser avec un motif, ou Annuler une commande acceptée. Le serveur vérifie les droits et refuse tout saut d'étape : deux serveurs ne peuvent pas traiter la même commande deux fois |
+| 10 | Téléphone du client | Sa page de suivi change toute seule et vibre. Mesuré : 1,7 à 3,6 secondes en local |
+| 11 | Téléphone du client | Une fois servi : note de 1 à 5, un mot, et le lien Google si la note est bonne |
+
+**Le paiement n'est pas dans ce chemin.** Le client paie comme aujourd'hui, en espèces ou mobile money, à table ou à la caisse.
+
+Une commande refusée ou annulée est retirée du chiffre du jour.
+
+### M.2 L'autre chemin : WhatsApp
+
+Quand l'établissement a l'offre Menu, ou quand le client n'est pas passé par le QR d'une table, le bouton devient « Envoyer sur WhatsApp ». Le panier devient un message déjà écrit, au numéro du gérant ; le client doit encore appuyer sur Envoyer dans WhatsApp. Rien n'est enregistré chez nous, sauf un compteur.
+
+### M.3 Ce qui est solide
+
+- Les prix ne viennent jamais du téléphone.
+- Personne ne peut écrire dans la base depuis un navigateur ; seul le personnel de l'établissement voit ses commandes ; un client ne voit que la sienne, par un identifiant impossible à deviner.
+- Une rupture décidée à l'instant bloque l'envoi, même si le client a la page ouverte depuis longtemps.
+- Le nom et le prix sont copiés dans la commande : changer la carte ensuite ne change pas les anciennes commandes.
+- Base verrouillée par l'alarme, abonnement expiré, table supprimée : le client reçoit un message clair.
+
+### M.4 Ce qui n'est pas prêt pour un vrai service
+
+**A. À régler avant le premier restaurant**
+
+| N° | Problème | Comment je le sais | Ce qui peut arriver |
+|---|---|---|---|
+| 1 | **L'alerte est trop faible** : une seule sonnerie de deux notes, seulement si la page est ouverte et si on a touché « Activer le son » | Essai : sans activer, 0 note ; en activant, une sonnerie puis plus rien pendant 25 secondes | Téléphone verrouillé ou autre application : personne ne voit la commande |
+| 2 | **Le client est rassuré à tort** : « Le comptoir l'a bien reçue. Vous n'avez plus rien à faire », même si aucun écran n'est ouvert | Essai, écran fermé | Il attend pour rien et s'en va fâché |
+| 3 | **L'écran du gérant affiche « En direct » sans Internet** | Essai : réseau coupé 12 secondes, toujours « En direct » | Le restaurant croit qu'il n'y a pas de commandes |
+| 4 | **Le frein anti-abus compte par connexion** : 6 commandes par minute | Essai : la 7e est refusée, « Trop de commandes à la suite » | Toutes les tables du même Wi-Fi sont une seule connexion : en plein service, de vrais clients sont bloqués. Même chose avec les opérateurs mobiles, qui partagent une adresse entre beaucoup d'abonnés |
+| 5 | **Le lien d'une table se devine** : `/t/1`, `/t/2`, `/t/3`… | Essai : tapé à la main, on peut commander | Fausses commandes envoyées de la maison. **À décider avant d'imprimer un seul QR Code** : le lien est dessiné dedans |
+| 6 | **Pas de protection contre le double envoi** : si la réponse se perd en route, le client lit « n'a pas pu partir. Réessayez » alors que la commande est arrivée | Lu dans le code | La même commande part deux fois en cuisine |
+
+**B. À améliorer ensuite**
+
+| N° | Manque |
+|---|---|
+| 7 | Le panier se vide si la page se recharge (essai), et une fois revenu à la carte, le client n'a plus de lien vers sa commande (essai) |
+| 8 | Pas d'horaires ni de bouton « pause » : on peut commander à 3 h du matin |
+| 9 | Pas de numéro de commande ; trois commandes de la table 12 font trois cartes, sans addition commune |
+| 10 | Les commandes disparaissent de l'écran au bout de 18 heures, et il n'y a pas d'historique |
+| 11 | Le client ne peut pas annuler lui-même, même dans la minute |
+| 12 | Serveurs, cuisine et bar voient la même liste ; pas d'impression de ticket |
+| 13 | Pas d'options sur un plat (taille, accompagnement, cuisson) : seulement une remarque libre pour toute la commande |
+| 14 | Petits défauts : un plat d'une catégorie masquée reste commandable par qui avait déjà la page ouverte ; les messages d'erreur sont en français même sur la carte en anglais |
+
+### M.5 L'ordre proposé
+
+1. **Fiabilité** (points 1 à 6, et 14) : sonnerie qui insiste jusqu'à ce qu'on accepte, notification sur les téléphones du personnel, écran qui reste allumé, vraie détection de la coupure, message honnête au client, frein par téléphone, code secret dans le QR de chaque table, envoi unique.
+2. **Confort du client** (7, 8, 11).
+3. **La table et l'addition** (9, 10).
+4. **Cuisine, bar, options, impression** (12, 13) : après les premiers restaurants pilotes.
+
+Chaque étape s'arrête sur une version à essayer.
+
+### M.6 Les décisions prises
+
+**Réponse du fondateur, 29 novembre 2026 : 1A, 2A, 3A, 4A.** La 5 (le groupe à une table) est à part : voir M.7.
+
+| N° | Question | A (conseillé) | B |
+|---|---|---|---|
+| 1 | Pendant l'essai de 14 jours, la commande est-elle ouverte à tous ? Deux de nos documents se contredisent | **Oui, tout est ouvert** : le gérant goûte à la commande, et c'est l'offre à 25 000 F qui se vend | Non, seulement l'offre choisie (c'est ce que fait le code) |
+| 2 | Qui prévenir quand l'écran est fermé ? | **Notification sur les téléphones du personnel** : gratuite. Sur iPhone, il faut ajouter le site à l'écran d'accueil | Seulement l'écran ouvert, comme aujourd'hui |
+| 3 | Un code secret dans le QR de chaque table ? | **Oui** : sans le QR, pas de commande ; et un bouton pour changer le code d'une table | Non |
+| 4 | Le client peut-il annuler lui-même ? | **Oui, tant que personne n'a accepté** | Non, il appelle un serveur |
+| 5 | Regrouper les commandes d'une même table en une addition ? | **Oui** : un total par table, et « Payée » pour libérer la table | Non, chaque commande reste seule |
+
+**Ce qui a été construit (nuit du 29 au 30 novembre 2026, pas encore en ligne)**
+
+| Point | Ce qui a changé |
+|---|---|
+| **1. L'alerte** | La sonnerie tourne en boucle jusqu'à ce que quelqu'un réponde, même onglet caché. Un toucher n'importe où l'active ; un grand bandeau le demande tant que ce n'est pas fait. L'onglet annonce la commande, l'écran reste allumé |
+| **2A. Notifications** | Un bouton « Activer sur ce téléphone » dans l'écran Commandes. Nouvelle commande, relance et annulation arrivent même téléphone verrouillé. Gratuit, sans service intermédiaire. Sur iPhone : ajouter d'abord le site à l'écran d'accueil |
+| **2. L'honnêteté** | Le client lit « En attente de confirmation par le personnel ». Après deux minutes : « Personne n'a encore répondu, faites signe à un serveur », et sa page relance le personnel d'elle-même. Le gérant voit « Le client relance », en tête de liste |
+| **3. La coupure** | Bandeau rouge au bout de 4 secondes, avec l'heure, et une autre sonnerie. L'écran se rebranche tout seul |
+| **4. Le frein** | Par téléphone (6 par minute), par table (12), et très largement par connexion (90) |
+| **5 et 3A. Le code** | Chaque QR de table porte un code secret. Sans lui : la carte, sans commande. « Protéger mes tables » pour les anciennes, « Changer le code d'un QR » pour les autres |
+| **6. Le double envoi** | Chaque envoi a un numéro au hasard : renvoyé, il n'arrive qu'une fois. Même si la page se recharge, le client retrouve sa commande |
+| **1A. L'essai** | Tout est ouvert pendant l'essai, quelle que soit l'offre |
+| **4A. Annuler** | Le client annule tant que personne n'a accepté |
+| **En plus** | « Suivre ma commande » sur la carte ; un plat d'une catégorie masquée ne se commande plus ; les messages sont dans la langue du client |
+
+**Vérifié** : 151 tests rapides, 23 tests sur la base locale, et deux essais dans un vrai navigateur (25 points sur la commande, en provoquant chaque panne ; 11 sur les notifications, avec un faux service qui contrôle la signature et déchiffre). **Pas encore vérifié** : l'inscription d'un vrai téléphone auprès de Google ou d'Apple, possible seulement en ligne (ou sur le Chrome de l'ordinateur).
+
+**À faire au moment de publier** : ajouter `PUSH_PRIVATE_KEY` dans Vercel (`npm run secret` en fabrique une), puis toucher « Protéger mes tables » dans chaque établissement qui a déjà des tables. Ne pas imprimer de QR Code avant.
+
+### M.7 Le groupe à une table : le panier de la table
+
+**La demande du fondateur.** Quatre amis à une table ne doivent pas envoyer quatre commandes séparées. Mais tous n'ont pas un téléphone ou une connexion : compter les personnes et attendre autant de commandes bloquerait tout. Et il ne faut pas allonger le parcours.
+
+**La proposition : un seul panier pour toute la table**, comme le carnet du serveur. Tous ceux qui scannent le même QR remplissent le même panier. Rien ne part en cuisine avant que la table envoie ; puis un seul envoi, une seule carte au restaurant, un seul total.
+
+| Cas | Ce qui se passe |
+|---|---|
+| Une personne seule | Les mêmes gestes qu'aujourd'hui |
+| Un ami sans téléphone | Un autre commande pour lui (« Commander aussi pour un ami sans téléphone ») |
+| Quelqu'un choisit encore | Le téléphone le dit ; on attend, ou on envoie quand même |
+| Un ajout après l'envoi | Un « complément » : même carte, même total |
+| Deux groupes à la même grande table | « Pas avec eux ? » : un geste, deux additions |
+| Combien de personnes ? | D'abord proposé comme une case facultative du panier. **Retiré depuis : voir M.8** |
+| L'addition | Le total de la table, et la part de chacun. « Payée » libère la table |
+
+**Le poids** : pour que les téléphones se voient en direct, la page charge un module de 110 Ko, une seule fois, après l'affichage de la carte et seulement sur les pages de table. Une photo de plat en pèse autant.
+
+**Une maquette cliquable** a été montrée le 29 novembre 2026 (quatre exemples, deux façons d'envoyer). Les questions posées alors, et leurs réponses, sont en M.8.
+
+### M.8 Le verdict sur le panier de la table (30 novembre 2026)
+
+**La demande du fondateur** : « Je ne suis pas encore spécialiste de la restauration. Fais une recherche approfondie sur toutes les questions, donne ton verdict : ce qu'on garde, ce qu'on retire, et pourquoi. » Le principe et les quatre questions posées (5.1 à 5.4) font cinq verdicts.
+
+| N° | Question | Verdict | On garde | On retire |
+|---|---|---|---|---|
+| 5 | Un seul panier par table ? | **Oui** | Un panier, un envoi, une carte, un total | Le choix « seul ou en groupe » au départ |
+| 5.1 | Qui envoie ? | **A : n'importe qui** | Le téléphone prévient si quelqu'un choisit encore | Le « J'ai choisi » obligatoire, et l'envoi réservé à un chef de table |
+| 5.2 | Demander le nombre de personnes ? | **Ni A ni B : à personne** | Le nombre sert au moment de partager l'addition, et seulement là | La question, au début comme dans le panier |
+| 5.3 | Des prénoms ? | **A : facultatifs** | Sans prénom : « Personne 1, Personne 2 ». Nouveau : « À partager » | Tout prénom, numéro ou compte obligatoire |
+| 5.4 | Quand la table se libère ? | **A, corrigée** | « Payée » | Les « 4 heures » de la première proposition, sans dire depuis quand : comptées depuis le début, elles couperaient une table en plein repas |
+
+#### Le principe : un seul panier
+
+- [Papaya](https://www.papaya.co.th/online-ordering.md) (Thaïlande) fait exactement cela : un QR, un panier commun, et « la cuisine reçoit toute la table d'un coup au lieu de cinq tickets ».
+- [Toast](https://support.toasttab.com/en/article/Guest-Experience-for-Toast-Mobile-Order-Pay) (États-Unis) : les invités partagent le même panier « pour que leurs commandes partent ensemble en cuisine ». Mais chaque client doit d'abord choisir « seul » ou « en groupe », puis « créer » ou « rejoindre » : des écrans en plus, qu'on ne prend pas.
+- [Mews](https://help.mews.com/s/article/multiple-customers-on-the-same-order) (hôtels) : qui scanne le QR entre dans la commande ouverte.
+- [Square, au Japon](https://squareup.com/help/jp/ja/article/8630) : même quand chacun paie à part au comptoir, la cuisine reçoit une seule feuille, et tous les plats de la table se préparent ensemble.
+- L'autre école, celle de [HungryHungry](https://www.hungryhungry.com/en/blogs/qr-code-ordering-large-group-tables) : chacun envoie de son côté, tout tombe sur la même addition. Le total est bon, mais rien ne fait partir les plats ensemble. Or c'est le plus difficile avec un groupe : les retards donnent « des plats froids » et des convives qui attendent ([sunday](https://sundayapp.com/en-gb/handling-large-groups-with-qr-ordering/)).
+
+#### 5.1 N'importe qui envoie
+
+- Aucun système lu n'attend que chaque client valide sur son téléphone. Chez [Toast](https://support.toasttab.com/en/article/Guest-Experience-for-Toast-Mobile-Order-Pay), un seul membre envoie pour tous. Chez [Uber Eats](https://www.uber.com/us/en/business/solutions/eats/group-ordering/) et [Grab](https://www.grab.com/inside-grab/stories/grabfood-delivery-group-order/) (livraison), c'est le créateur du groupe.
+- Le chef unique convient à une livraison. À table, il peut sortir, ne plus avoir de batterie ou de réseau : tout serait bloqué. Donc n'importe qui.
+- « J'ai choisi » bloque dès qu'une personne oublie. Au Japon, des clients disent déjà oublier de toucher le bouton de confirmation ([enquête NEXER, Forbes Japan](https://forbesjapan.com/articles/detail/80180)).
+- Le risque connu est que deux personnes envoient au même instant. Réponse : une seule commande part, l'autre téléphone lit « Awa vient d'envoyer ».
+- Si quelqu'un envoie trop tôt : tant que le restaurant n'a pas accepté, le plat oublié rejoint la même commande.
+
+#### 5.2 Le nombre de personnes n'est demandé à personne
+
+- Sur 15 systèmes de commande à table lus, un seul le propose aux clients, en option : [StoreHub](https://care.storehub.com/en/articles/9684912-how-to-set-up-tables-and-qr-codes) (Malaisie). Et il prévient que ce nombre n'est pas fiable : pour un chiffre sûr, c'est le personnel qui doit l'entrer.
+- Ailleurs, quand ce nombre existe, c'est le serveur qui l'entre en ouvrant la table ([Toast](https://support.toasttab.com/en/article/Order-by-Seat)), pour ses statistiques. Pas pour laisser partir la commande.
+- Un nombre qui bloque est un piège (c'est ce que le fondateur avait vu). Un nombre qui ne bloque pas ne sert à rien au moment de commander. Et le serveur voit la table.
+- Aux États-Unis, 35 % des visites au restaurant étaient faites par une personne seule ([NPD, 2019](https://www.qsrmagazine.com/news/npd-solo-diners-rise)) : une personne sur trois répondrait à une question inutile.
+- En Chine, ce sont les étapes forcées qui ont fâché les clients : « cinq ou six minutes pour commander » ([Woshipm](https://www.woshipm.com/operate/5262047.html), [Quotidien du peuple](https://paper.people.com.cn/rmrbwap/html/2024-06/17/nw.D110000renmrb_20240617_1-11.htm)).
+
+#### 5.3 Les prénoms, facultatifs, et « À partager »
+
+- Utile : [Toast](https://support.toasttab.com/en/article/Group-Ordering-on-Toast-Mobile-Order-PayTM-INTERNAL) affiche les prénoms « pour que les serveurs sachent à qui est chaque plat ». Le métier appelle le contraire « la vente aux enchères » : « c'est à qui, le poisson ? » ([NCCO](https://www.ncco.com/?p=11245)).
+- Jamais obligatoire : sur 1 200 Japonais, l'inscription ou l'application à installer est le premier reproche, 26,7 % chez ceux qui commandent par téléphone, 31,8 % chez les autres ([STORES](https://netshop.impress.co.jp/index%2Ephp/node/13754)).
+- Le prénom sert à servir. Il est effacé quand l'addition est payée.
+- « À partager » vient d'ici : on mange souvent autour d'un grand plat commun ([Jarnias](https://www.jarniascyril.com/expatriation/guide-moving-to-ivory-coast-expat/discover-local-gastronomy-culinary-guide-expats-ivory-coast/), [Sunheron](https://sunheron.com/blog/cuisine/what-to-eat-in-ivory-coast/)). Un tel plat n'appartient à personne : son prix se divise entre tous.
+
+#### 5.4 « Payée », et une question au nouvel arrivant
+
+- [Toast](https://support.toasttab.com/en/article/Enable-Auto-Close-or-Auto-Void-for-Check-Reconciliation) : par défaut, une addition non payée reste ouverte jusqu'au geste du personnel. Si on choisit la fermeture automatique, elle se fait à 4 h du matin, à part des vrais paiements. [GonnaOrder](https://gonnaorder.com/?p=35885) : fermer « dès que les clients ont payé et sont partis ». [Square](https://squareup.com/help/us/en/article/7680-self-serve-ordering-open-tabs-with-square-online) : 2 heures après la dernière commande.
+- On reste environ 1 h à deux, 1 h 15 à quatre, 1 h 30 à 2 h à six et plus ([Restaurant365](https://www.restaurant365.com/blog/restaurant-table-turns/)), et plus longtemps au maquis (« ils peuvent rester longtemps », disait une patronne ou un patron d'Abidjan au [Christian Science Monitor](https://proof.csmonitor.com/1996/0118/18141.html) en 1996). Donc **4 heures après la dernière commande**, et non depuis le début. L'addition n'est pas effacée : elle passe dans « À encaisser ».
+- **Aucune minuterie ne suffit.** À Hong Kong, en décembre 2025, d'après le récit d'une cliente, une inconnue s'est assise à sa table avant son départ, a scanné le même QR, et ce repas est allé sur son addition ; le restaurant a accepté de rembourser ([Stheadline](https://www.stheadline.com/zh-hans/food/3527719/港女葵芳午膳疑被人搭枱呃食霸王餐-埋单离场始知贵咗咁多-网民俾钱前要睇单)). D'où la question « Tu es avec eux ? », posée seulement à un téléphone inconnu, quand quelque chose est déjà parti ou qu'il y a deux additions à la table.
+- Si la réponse est « Non, je viens d'arriver », le restaurant lit : « De nouveaux clients sont arrivés à cette table. Cette addition est-elle payée ? » L'oubli se rattrape tout seul.
+
+#### Ce que la recherche a fait ajouter
+
+1. **« + Ajouter » et « + Table » pour le serveur.** Au Japon, quand les deux existent, 16,3 % des clients choisissent le téléphone et 51,7 % le serveur ([NEXER, 300 personnes](https://forbesjapan.com/articles/detail/80180)). En Côte d'Ivoire, le ministre de la Transition numérique dit que le taux de smartphones « ne dépasse pas 40 % » ([novembre 2026](https://www.osiris.sn/cote-d-ivoire-un-programme-pour-rendre-les-smartphones-accessibles-a-25-usd.html)). Sans ce bouton, tout ce qui se commande de vive voix manque au total. [sunday](https://intercom.help/sundayapp-help/en/articles/16889100-what-is-hybrid) fait de même : une seule addition pour le serveur et le QR.
+2. **« À partager »** (5.3).
+3. **« Tu es avec eux ? »** (5.4).
+4. **L'oubli rattrapé** (5.1).
+
+#### Ce qu'on refuse d'ajouter
+
+| Idée | Pourquoi non |
+|---|---|
+| La position du téléphone | À Kunming, en 2023, une photo du QR publiée par une cliente a déclenché pour 430 000 yuans de fausses commandes ; le restaurant a ensuite limité la distance ([China Daily](https://www.chinadaily.com.cn/a/202312/04/WS656dd404a31090682a5f15f7.html)). Mais cela demande une autorisation à chaque client. Chez nous, rien ne part en cuisine sans que le personnel accepte, et le code d'un QR se change |
+| Un QR imprimé pour chaque client | [StoreHub](https://care.storehub.com/en/articles/9684912-how-to-set-up-tables-and-qr-codes) le fait (2 heures de validité). Il faut une imprimante et un geste par table. Peut-être plus tard, pour les grands restaurants |
+| Payer d'avance, compte, numéro de téléphone | Étapes forcées : le premier reproche des clients |
+
+#### Les règles exactes, pour construire
+
+1. Un téléphone qui scanne rejoint le panier de la table sans question, si rien n'est encore parti et s'il n'y a qu'un panier.
+2. Sinon, et seulement si ce téléphone n'en fait pas déjà partie : « Tu es avec eux ? », avec la liste des additions ouvertes et « Non, je viens d'arriver ».
+3. « Pas avec eux ? » sépare un panier, en un geste.
+4. Un panier jamais envoyé et sans geste depuis 30 minutes n'est plus proposé aux nouveaux téléphones. Ceux qui y étaient le gardent.
+5. Avant d'envoyer, une seule alerte : « Awa choisit encore » (geste dans les 15 dernières secondes : plus long, l'alerte sortirait à presque chaque envoi) ou « Personne 3 n'a encore rien choisi ». On attend, ou on envoie.
+6. Deux envois au même instant : un seul part.
+7. Pas encore acceptée : l'ajout rejoint la commande, marqué « ajouté », et l'écran sonne. Déjà acceptée : « complément », sur la même carte.
+8. La table peut annuler tant que rien n'est accepté (décision 4A).
+9. Seul à table : exactement les gestes d'aujourd'hui.
+10. « Partager » : la part de chacun, ou des parts égales. C'est le seul endroit où un nombre de personnes est demandé.
+11. Le serveur ajoute à une table, ou ouvre une table où personne n'a scanné.
+12. « Payée » ferme l'addition et efface les prénoms. Touchée par erreur : « Rouvrir ».
+13. Après 4 heures sans commande, la table redevient libre et l'addition passe dans « À encaisser ». Si un téléphone de cette addition commande encore, elle se rouvre : la minuterie ne coupe jamais personne.
+
+#### Ce que la recherche ne dit pas
+
+- Presque tout vient des notices des fabricants. Aucune étude indépendante trouvée sur la commande à plusieurs, à table, et aucune enquête de terrain en Côte d'Ivoire. Un concurrent présent à Abidjan (Kolonell, agence de Dakar) n'explique pas ce qu'il fait d'un groupe, et ses chiffres ne citent pas de source.
+- Quelques pages n'ont pas pu être ouvertes (DoorDash, me&u, Qashier). Pour Square (2 heures) et NPD (35 %), seul le résumé du moteur de recherche a été lu.
+- Donc : construire, puis **vérifier avec deux ou trois restaurants pilotes**. Trois choses à regarder : combien de tables envoient trop tôt, combien de fois le personnel oublie « Payée », et quelle part des commandes passe par « + Ajouter ».
+
+**La maquette version 2** applique tout cela, en sept situations.
+
+### M.9 Ce qui a été construit (30 novembre et 1er décembre 2026)
+
+Le fondateur a répondu « OK, construis » au verdict M.8. Les treize règles sont construites, plus trois découvertes en chemin :
+
+| Découverte | Ce qu'on fait |
+|---|---|
+| **Le fantôme** : quelqu'un scanne, lit la carte et s'en va. Le client suivant, seul, devenait « Personne 2 » | Un téléphone regarde d'abord. Il ne compte comme une personne que s'il choisit, ou si sa page est ouverte pendant qu'un autre choisit |
+| **Le message en retard** : sur un réseau lent, un choix peut arriver après l'envoi qu'il précédait, et remettre dans le panier des plats déjà en cuisine | Les messages d'un téléphone sont numérotés ; un vieux message ne change rien |
+| **La remarque perdue** : Awa écrit « bien cuit », Koffi envoie | Chacun a sa remarque, elle part avec la commande et dit de qui elle vient |
+
+Deux choses en plus : une commande **refusée ou annulée revient dans le panier**, avec la raison, sur tous les téléphones de la table ; et chacun peut corriger tout le panier, pour qu'un téléphone éteint ne bloque personne.
+
+| Où | Quoi |
+|---|---|
+| `src/lib/orders/tab.ts` | Les règles, sans base ni écran |
+| `src/lib/db/tabs.ts`, `src/app/api/table` | La base et son point d'accès |
+| `src/lib/public/table-store.ts`, `src/components/public/table` | Le panier sur le téléphone |
+| `src/components/public/tracker`, `order-tracker.tsx` | Le suivi : sa part, le total, le partage |
+| `src/components/dashboard/orders`, `orders-board.tsx` | L'écran du restaurant : une carte par table, « + Ajouter », « + Table », « Payée » |
+
+**Vérifié** : les tests rapides et ceux de la base locale, et un essai de 39 points dans six vrais navigateurs (trois amis, un inconnu à la même table, Internet coupé, deux envois au même instant). Un plat choisi par l'un apparaît chez l'autre en environ une seconde ; une commande arrive au restaurant en une demi-seconde (mesuré en local).
+
+---
+
+## N. Ce qu'il reste pour finaliser le site (1er décembre 2026)
+
+### N.1 Bloquant : à faire avant le premier vrai restaurant
+
+| N° | Quoi | Qui | Pourquoi |
+|---|---|---|---|
+| 1 | **Les photos en ligne** : forfait Firebase Blaze avec une alerte de budget, un bucket Storage, son rôle et son nom dans Vercel | Vous, guidé pas à pas ; j'essaie ensuite | Un restaurant ne peut pas ajouter la photo d'un plat tant que Storage n'est pas ouvert |
+| 2 | **Les notifications** : `PUSH_PRIVATE_KEY` dans Vercel (`npm run secret`) | Vous | Sans elle, le bouton « Activer sur ce téléphone » n'apparaît pas |
+| 3 | **L'essai en ligne, sur de vrais téléphones** : inscription, carte, tables, commande à deux téléphones, sonnerie, notification | Vous et moi | Tout est vérifié en local ; jamais avec un vrai téléphone et un vrai réseau |
+| 4 | **Le nom de domaine** | Vous | Il est dessiné dans chaque QR Code : rien ne s'imprime avant |
+| 5 | **Les pages légales** (mentions, confidentialité, conditions de vente) | Vous : le statut et l'adresse de l'entreprise. Moi : les textes et les pages | On garde des prénoms, des numéros et des paiements |
+| 6 | **La sauvegarde et l'alarme** : les secrets GitHub et Vercel, et un déclencheur plus régulier que GitHub | Vous, guidé (section J) | Aucun secret n'est posé : les deux tâches s'affichent en vert et ne font rien |
+| 7 | **Votre compte administrateur en ligne** | Vous, guidé | C'est lui qui enregistre les paiements |
+| 8 | **Les finitions invisibles** : image de partage WhatsApp, page d'erreur en français, `robots.txt`, `sitemap.xml` | Moi | Aujourd'hui, un lien partagé n'a pas d'image, et Google n'a pas de plan du site |
+
+### N.2 Avant d'encaisser
+
+| N° | Quoi | Qui |
+|---|---|---|
+| 9 | L'adresse d'envoi des e-mails : celle du domaine, à la place de la personnelle | Vous, puis moi |
+| 10 | Le compte qui reçoit l'argent (Wave, Orange Money), le reçu, les remises sur 3, 6 et 12 mois | Vous décidez, je construis |
+| 11 | Le paiement en ligne (GeniusPay) | Plus tard : le paiement manuel suffit pour les premiers |
+
+### N.3 Le confort du service (REPONSES.md M.4 B)
+
+Dans l'ordre conseillé : les horaires et un bouton « pause » (on peut commander à 3 h du matin) ; l'historique des additions payées ; « Appeler un serveur » ; les options d'un plat (taille, accompagnement) ; la cuisine et le bar séparés ; l'impression des tickets. **Les horaires et la pause avant le premier restaurant ; le reste après.**
+
+### N.4 Les pilotes
+
+Deux ou trois restaurants, gratuits, pendant deux semaines. On regarde : combien de tables envoient trop tôt, combien de fois « Payée » est oublié, quelle part passe par « + Ajouter ».
+
+### N.5 À décider
+
+La carte de fidélité (promise au début, pas construite) ; les vraies photos du site vitrine ; une relecture de l'anglais ; la maquette définitive des e-mails.
 
 ---
 

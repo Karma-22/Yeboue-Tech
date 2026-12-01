@@ -1,7 +1,9 @@
+import type { FontFile } from "@/config/fonts";
+
 /*
  * Les styles et les polices propres à un modèle.
  *
- * Avec quatre-vingts modèles, tout ranger dans la feuille de style du site la
+ * Avec vingt modèles, tout ranger dans la feuille de style du site la
  * ferait peser sur chaque page. Ici, les styles d'un modèle voyagent avec lui :
  * ils ne sont envoyés au téléphone que lorsque ce modèle s'affiche, et sa
  * police n'est téléchargée que par ceux qui la voient.
@@ -14,26 +16,26 @@
 const LATIN =
   "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
 
-export interface FontFile {
-  /** Le nom à écrire dans `font-family`. */
-  family: string;
-  /** Le fichier, dans public/fonts. */
-  file: string;
-  /** « 400 », ou une plage pour une police variable : « 100 900 ». */
-  weight?: string;
-  style?: "normal" | "italic";
+export type { FontFile };
+
+export function fontFace(font: FontFile): string {
+  const size = font.sizeAdjust ? `;size-adjust:${font.sizeAdjust}` : "";
+  return `@font-face{font-family:"${font.family}";src:url("/fonts/${font.file}") format("woff2");font-weight:${font.weight ?? "400"};font-style:${font.style ?? "normal"};font-display:swap;unicode-range:${LATIN}${size}}`;
 }
 
-function fontFace(font: FontFile): string {
-  return `@font-face{font-family:"${font.family}";src:url("/fonts/${font.file}") format("woff2");font-weight:${font.weight ?? "400"};font-style:${font.style ?? "normal"};font-display:swap;unicode-range:${LATIN}}`;
-}
-
-/** Retire les retours à la ligne et les espaces d'écriture : la page voyage plus léger. */
+/**
+ * Retire les retours à la ligne et les espaces d'écriture : la page voyage plus léger. Écrit aussi
+ * chaque masque (s'il ne l'est pas déjà) pour les navigateurs d'avant 2024 (Samsung Internet, vieux Chrome), qui ne
+ * connaissent que son ancien nom : sans lui, un voile cacherait toute la photo.
+ */
 function compact(css: string): string {
   return css
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\s+/g, " ")
     .replace(/\s*([{};,>])\s*/g, "$1")
+    .replace(/\{([^{}]*)\}/g, (rule, body: string) =>
+      body.includes("-webkit-mask") ? rule : `{${body.replace(/(^|;)(mask(?:-image)?):([^;]+)/g, "$1-webkit-$2:$3;$2:$3")}}`,
+    )
     .trim();
 }
 

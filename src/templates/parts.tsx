@@ -6,7 +6,7 @@ import { formatPrice } from "@/lib/utils/format";
 import { formatPhone, whatsappLink } from "@/lib/utils/phone";
 import type { TemplateCategory, TemplateData, TemplateItem } from "./types";
 
-/* Les petites pièces que les dix modèles ont en commun. Chacun les habille à sa façon. */
+/* Les petites pièces que les modèles ont en commun. Chacun les habille à sa façon. */
 
 /** L'identifiant de la section d'une catégorie dans la page : c'est là que mène la rangée des catégories. */
 export function sectionId(category: TemplateCategory): string {

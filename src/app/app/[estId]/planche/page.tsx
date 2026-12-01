@@ -22,7 +22,8 @@ export default async function QrSheetPage({ params }: PageProps<"/app/[estId]/pl
       invitation={rooms ? "Scannez pour voir nos services" : "Scannez pour voir la carte et commander"}
       codes={[
         { label: rooms ? "Nos services" : "Notre carte", url: publicUrl(establishment.slug) },
-        ...tables.map((table) => ({ label: table.label, url: publicUrl(establishment.slug, table.number) })),
+        // Une table sans code ne reçoit pas de commande : l'imprimer ne servirait à rien.
+        ...tables.filter((table) => table.code).map((table) => ({ label: table.label, url: publicUrl(establishment.slug, table) })),
       ]}
     />
   );

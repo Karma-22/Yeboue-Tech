@@ -3,6 +3,7 @@ import { AppearanceEditor } from "@/components/dashboard/appearance-editor";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState } from "@/lib/billing/panel";
+import { parseTheme } from "@/lib/theme/schema";
 
 export const metadata: Metadata = { title: "Apparence" };
 
@@ -13,13 +14,14 @@ export default async function AppearancePage({ params }: PageProps<"/app/[estId]
 
   return (
     <>
-      <PageHeader title="Apparence" description="Le modèle, la couleur et les images de votre page. Votre carte, elle, ne bouge pas." />
+      <PageHeader title="Apparence" description="Le modèle, les couleurs, les polices et les images de votre page. Votre carte, elle, ne bouge pas." />
       {editable ? (
         <AppearanceEditor
           establishmentId={estId}
           type={establishment.type}
           template={establishment.template}
           accentColor={establishment.accentColor}
+          theme={parseTheme(establishment.theme)}
           logoUrl={establishment.logoUrl}
           coverUrl={establishment.coverUrl}
           submitLabel="Enregistrer"

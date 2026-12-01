@@ -2,6 +2,7 @@ import { CategoryNav } from "@/components/public/category-nav";
 import { ItemTrigger, QuickAdd } from "@/components/public/menu-shell";
 import { cn } from "@/lib/utils/cn";
 import { TemplateStyle } from "../kit/style";
+import { fit } from "../kit/text";
 import { ContactLinks, LanguageLink, navOf, Photo, placeOf, PoweredBy, priceOf, sectionId } from "../parts";
 import type { Template } from "../types";
 import { PagneMotion } from "./motion";
@@ -46,7 +47,7 @@ export const Pagne: Template = ({ data }) => (
       </div>
       <div className="pgn-label">
         <p className="pgn-kind">{[data.typeLabel, data.district].filter(Boolean).join(" · ")}</p>
-        <h1 className="pgn-name">{data.name}</h1>
+        <h1 className="pgn-name" style={fit(data.name)}>{data.name}</h1>
         {data.description && <p className="pgn-intro">{data.description}</p>}
       </div>
       {data.coverUrl && (

@@ -8,14 +8,17 @@ import { SIGNUP_PATH } from "@/config/site";
 import { ACCENT_PRESETS, isTemplateId, TEMPLATE_IDS, TEMPLATES } from "@/config/templates";
 import { ESTABLISHMENT_TYPES, type EstablishmentType } from "@/lib/db/types";
 import { cn } from "@/lib/utils/cn";
+import { decodeTheme } from "@/lib/theme/schema";
+import { encodeTheme } from "@/lib/theme/types";
 import { isHexColor } from "@/lib/utils/color";
 import { TemplatePage } from "@/templates/page";
 import { previewData } from "@/templates/showcases";
 
 /*
  * L'aperçu d'un modèle, avec un établissement d'exemple (ARCHITECTURE.md §17).
- * Réglages par l'adresse : ?couleur=F2622E, ?type=maquis, ?cadre=1 (sans le
- * bandeau, pour l'afficher dans le tableau de bord).
+ * Réglages par l'adresse : ?couleur=F2622E, ?type=maquis, ?theme=… (couleurs
+ * libres, dégradés et polices), ?cadre=1 (sans le bandeau, pour l'afficher dans
+ * le tableau de bord).
  */
 
 export async function generateMetadata({ params }: PageProps<"/apercu/[template]">): Promise<Metadata> {
@@ -38,12 +41,14 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
   const requested = first(query.type) as EstablishmentType | undefined;
   const type = requested && ESTABLISHMENT_TYPES.includes(requested) ? requested : null;
   const framed = first(query.cadre) === "1";
+  const theme = decodeTheme(first(query.theme));
 
   // Les liens du bandeau gardent les réglages en cours : on change de modèle sans perdre la couleur qu'on a choisie.
   const link = (id: string, hex: string | null) => {
     const search = new URLSearchParams();
     if (hex) search.set("couleur", hex.slice(1));
     if (type) search.set("type", type);
+    if (theme) search.set("theme", encodeTheme(theme));
     return `/apercu/${id}${search.size ? `?${search}` : ""}`;
   };
   const position = TEMPLATE_IDS.indexOf(template);
@@ -106,6 +111,7 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
       <TemplatePage
         template={template}
         accent={colour}
+        theme={theme}
         data={previewData(template, type, { withTable: true })}
         ordering={{ mode: "preview" }}
         shellLabels={SHELL_LABELS.fr}

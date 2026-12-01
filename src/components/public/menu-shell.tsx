@@ -1,36 +1,50 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, ShoppingBag } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ChevronRight, Plus, ShoppingBag, X } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, focusWindow } from "@/components/ui/dialog";
+import type { TemplateId } from "@/config/templates";
+import { MAX_QUANTITY } from "@/lib/orders/rules";
+import { draftLines, guestName, SHARED } from "@/lib/orders/tab";
+import { currentOrder, setCurrentOrder, watchMemory } from "@/lib/public/memory";
+import { useLivePreview } from "@/lib/theme/live-preview";
+import { themeStyle } from "@/lib/theme/style";
+import type { PageTheme } from "@/lib/theme/types";
+import { ThemeFonts } from "@/templates/kit/theme-fonts";
 import { cn } from "@/lib/utils/cn";
-import { accentStyle } from "@/lib/utils/color";
 import { formatPrice } from "@/lib/utils/format";
-import { whatsappLink } from "@/lib/utils/phone";
 import type { TemplateItem } from "@/templates/types";
-import type { ShellLabels } from "./shell-labels";
+import { LocalBasket } from "./local-basket";
+import { fill, type ShellLabels } from "./shell-labels";
+import { Stepper } from "./stepper";
+import { WhoPicker } from "./table/pieces";
+import { TableAsk } from "./table/table-ask";
+import { TableBasket } from "./table/table-basket";
+import { TablePanel } from "./table/table-panel";
+import { useTable, words } from "./table/use-table";
 
 /*
  * Ce qui est commun à tous les modèles de page (ARCHITECTURE.md §10) : la fiche
  * d'un article, le panier et l'envoi de la commande. Les modèles ne dessinent
  * que la page ; ils ouvrent une fiche ou ajoutent au panier par `ItemTrigger`
  * et `QuickAdd`.
+ *
+ * À une table, le panier est celui de toute la table (`table/`) ; ailleurs, il
+ * reste sur le téléphone.
  */
 
 /** Comment le client peut commander sur cette page. */
 export type Ordering =
-  /** Depuis une table : la commande part au comptoir. */
-  | { mode: "table"; slug: string; /** Ce qui suit l'adresse du suivi : « ?lang=en », ou rien. */ query: string }
+  /** Depuis une table : la commande part au comptoir. `tableRef` est ce qui suit `/t/` dans l'adresse du QR Code. */
+  | { mode: "table"; slug: string; tableRef: string; /** Ce qui suit l'adresse du suivi : « ?lang=en », ou rien. */ query: string }
   /** À emporter : le panier devient un message WhatsApp. */
   | { mode: "whatsapp"; slug: string; whatsapp: string }
   /** Aperçu d'un modèle : le panier fonctionne, rien n'est envoyé. */
   | { mode: "preview" }
   /** Consultation seule. */
   | { mode: "none" };
-
-/** Ce que renvoie le serveur après une commande. */
-export type PlaceOrderResult = { ok: true; orderId: string } | { ok: false; message: string };
 
 interface MenuContextValue {
   canOrder: boolean;
@@ -58,99 +72,139 @@ export function useCart(): { canOrder: boolean; count: number; total: number } {
   return { canOrder, count, total };
 }
 
+const EMPTY: Record<string, number> = {};
+
 /** Un article peut-il aller dans le panier ? Il lui faut un prix, et ne pas être en rupture. */
 function orderable(item: TemplateItem): boolean {
   return item.available && item.price !== null;
 }
 
 interface MenuShellProps {
+  template: TemplateId;
   /** La couleur choisie par le gérant. */
   accent: string;
+  /** Ses couleurs libres, ses dégradés et ses polices. */
+  theme: PageTheme | null;
   ordering: Ordering;
   /** Tous les articles de la page, pour retrouver ceux du panier. */
   items: TemplateItem[];
   labels: ShellLabels;
-  /** Envoie la commande au serveur. Fourni seulement quand `ordering.mode` vaut « table ». */
-  placeOrder?: (cart: { itemId: string; quantity: number }[], note: string) => Promise<PlaceOrderResult>;
   className?: string;
   children: React.ReactNode;
 }
 
-export function MenuShell({ accent, ordering, items, labels, placeOrder, className, children }: MenuShellProps) {
+export function MenuShell({ template, accent, theme, ordering, items, labels, className, children }: MenuShellProps) {
   const router = useRouter();
   const [cart, setCart] = useState<Record<string, number>>({});
   const [openItem, setOpenItem] = useState<TemplateItem | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [askLater, setAskLater] = useState(false);
   const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [sending, startSending] = useTransition();
   const canOrder = ordering.mode !== "none";
-  // Les fenêtres s'ouvrent hors de la page : elles reçoivent la couleur à part.
-  const vars = useMemo(() => accentStyle(accent) as React.CSSProperties, [accent]);
+  const slug = ordering.mode === "table" ? ordering.slug : null;
+  const query = ordering.mode === "table" ? ordering.query : "";
+  const followed = useSyncExternalStore(watchMemory, () => (slug ? currentOrder(slug) : null), () => null);
+
+  // À une table : le panier partagé, et la personne pour qui est le prochain plat touché.
+  const table = useTable(ordering.mode === "table" ? { slug: ordering.slug, ref: ordering.tableRef } : null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const state = table?.state;
+  const store = table?.store;
+  const who = !state ? "" : picked && (picked === SHARED || state.tab.guests[picked]) ? picked : state.me;
+  const many = state ? Object.keys(state.tab.guests).length > 1 : false;
+  const bag = state ? (state.tab.draft[who] ?? EMPTY) : cart;
+
+  // Cette table a une commande en cours : la carte montre le chemin pour la suivre. Payée, il n'y a plus rien à suivre.
+  const tabId = state?.phase === "in" && state.tab.orders.length > 0 && state.tab.total > 0 ? state.tab.id : null;
+  const paid = state?.phase === "paid";
+  useEffect(() => {
+    if (slug && tabId) setCurrentOrder(slug, tabId);
+  }, [slug, tabId]);
+  useEffect(() => {
+    if (slug && paid) setCurrentOrder(slug, null);
+  }, [slug, paid]);
+
+  // La nouvelle (« Awa a envoyé la commande ») reste le temps d'être lue.
+  const news = state?.news ?? null;
+  useEffect(() => {
+    if (!news || !store) return;
+    const timer = window.setTimeout(() => store.clearNews(), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [news, store]);
+
+  // Dans l'écran Apparence, l'aperçu suit les réglages en direct.
+  const live = useLivePreview(ordering.mode === "preview");
+  const shownAccent = live?.accent ?? accent;
+  const shownTheme = live ? live.theme : theme;
+  // Les fenêtres s'ouvrent hors de la page : elles reçoivent les couleurs et les polices à part.
+  const vars = useMemo(
+    () =>
+      ({
+        ...themeStyle(template, shownAccent, shownTheme),
+        fontFamily: "var(--text-font, var(--font-hanken)), system-ui, sans-serif",
+        // Une police choisie qui n'a pas de gras n'en reçoit pas un faux, dessiné par le navigateur.
+        ...(shownTheme?.fonts.title || shownTheme?.fonts.text ? { fontSynthesis: "none" } : {}),
+      }) as React.CSSProperties,
+    [template, shownAccent, shownTheme],
+  );
 
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
-  const lines = Object.entries(cart)
-    .map(([itemId, quantity]) => ({ item: byId.get(itemId), quantity }))
-    .filter((line): line is { item: TemplateItem; quantity: number } => line.item !== undefined && line.quantity > 0);
-  const count = lines.reduce((sum, line) => sum + line.quantity, 0);
-  const total = lines.reduce((sum, line) => sum + (line.item.price ?? 0) * line.quantity, 0);
+  // Tout le panier : celui de la table entière, ou celui du téléphone.
+  const draft = state ? state.tab.draft : null;
+  const { lines, count, total } = useMemo(() => {
+    const entries = draft ? draftLines(draft) : Object.entries(cart).map(([itemId, quantity]) => ({ itemId, quantity }));
+    const known = entries
+      .map(({ itemId, quantity }) => ({ item: byId.get(itemId), quantity }))
+      .filter((line): line is { item: TemplateItem; quantity: number } => line.item !== undefined && line.quantity > 0);
+    return {
+      lines: known,
+      count: known.reduce((sum, line) => sum + line.quantity, 0),
+      total: known.reduce((sum, line) => sum + (line.item.price ?? 0) * line.quantity, 0),
+    };
+  }, [draft, cart, byId]);
 
   const context = useMemo<MenuContextValue>(
     () => ({
       canOrder,
       addLabel: labels.add,
-      quantity: (itemId) => cart[itemId] ?? 0,
-      add: (itemId) => setCart((current) => ({ ...current, [itemId]: Math.min((current[itemId] ?? 0) + 1, 50) })),
-      remove: (itemId) =>
+      quantity: (itemId) => bag[itemId] ?? 0,
+      add: (itemId) =>
+        store
+          ? store.setLine(who, itemId, Math.min((store.get().tab.draft[who]?.[itemId] ?? 0) + 1, MAX_QUANTITY))
+          : setCart((current) => ({ ...current, [itemId]: Math.min((current[itemId] ?? 0) + 1, MAX_QUANTITY) })),
+      remove: (itemId) => {
+        if (store) return store.setLine(who, itemId, (store.get().tab.draft[who]?.[itemId] ?? 0) - 1);
         setCart((current) => {
           const next = { ...current, [itemId]: (current[itemId] ?? 0) - 1 };
           if (next[itemId] <= 0) delete next[itemId];
           return next;
-        }),
+        });
+      },
       open: setOpenItem,
       count,
       total,
     }),
-    [canOrder, cart, labels.add, count, total],
+    [canOrder, bag, store, who, labels.add, count, total],
   );
 
-  const send = () => {
-    setError(null);
-    if (ordering.mode === "preview") {
-      setError(labels.previewNotice);
-      return;
-    }
-    if (ordering.mode === "whatsapp") {
-      const message = [
-        labels.whatsappHello,
-        ...lines.map((line) => `${line.quantity} × ${line.item.name}`),
-        note.trim() ? `(${note.trim()})` : null,
-        `${labels.total} : ${formatPrice(total)}`,
-      ]
-        .filter(Boolean)
-        .join("\n");
-      // Un simple compteur, pour les statistiques du gérant : la commande elle-même n'est pas enregistrée.
-      navigator.sendBeacon?.(`/api/scan?slug=${encodeURIComponent(ordering.slug)}&kind=whatsapp`);
-      window.location.assign(whatsappLink(ordering.whatsapp, message));
-      return;
-    }
-    if (ordering.mode === "table" && placeOrder) {
-      const payload = lines.map((line) => ({ itemId: line.item.id, quantity: line.quantity }));
-      startSending(async () => {
-        try {
-          const result = await placeOrder(payload, note);
-          if (result.ok) router.push(`/${ordering.slug}/commande/${result.orderId}${ordering.query}`);
-          else setError(result.message);
-        } catch {
-          setError(labels.error);
-        }
-      });
-    }
-  };
+  const [farewell, setFarewell] = useState<string | null>(null);
+  const asking = state?.phase === "asking";
+  // Ce qui vient de se passer sans que ce téléphone y soit pour rien.
+  const notice =
+    state?.phase === "paid"
+      ? farewell === state.tab.id
+        ? null
+        : labels.table.paid
+      : news?.kind === "sent"
+        ? fill(labels.table.sentBy, { name: guestName(state!.tab, news.by, words(labels.table)) })
+        : news?.kind === "returned"
+          ? labels.table.returned
+          : null;
 
   return (
     <MenuContext.Provider value={context}>
       <div style={vars} className={className}>
+        {live && <ThemeFonts template={template} theme={live.theme} />}
         {children}
 
         {/* La barre du panier, collée en bas dès qu'il contient quelque chose */}
@@ -162,14 +216,14 @@ export function MenuShell({ accent, ordering, items, labels, placeOrder, classNa
         >
           <button
             type="button"
-            onClick={() => setCartOpen(true)}
+            onClick={() => (asking ? setAskLater(false) : setCartOpen(true))}
             tabIndex={count > 0 ? 0 : -1}
             aria-hidden={count === 0}
-            className="pointer-events-auto flex h-14 w-full max-w-md items-center justify-between gap-3 rounded-lg bg-(--brand) px-5 font-sans font-semibold text-(--on-brand) shadow-lg ring-1 ring-black/10 active:translate-y-px"
+            className="pointer-events-auto flex h-14 w-full max-w-md items-center justify-between gap-3 rounded-lg bg-(--brand) [background:var(--button-fill,var(--brand))] px-5 font-sans font-semibold text-(--button-ink,var(--on-brand)) shadow-lg ring-1 ring-black/10 active:translate-y-px"
           >
             <span className="flex items-center gap-2.5">
               <ShoppingBag aria-hidden="true" className="size-5" />
-              {labels.viewCart}
+              {many ? labels.table.cart : labels.viewCart}
               <span className="grid size-6 place-items-center rounded-full bg-(--on-brand) text-xs text-(--brand) tabular-nums">
                 {count}
               </span>
@@ -178,6 +232,72 @@ export function MenuShell({ accent, ordering, items, labels, placeOrder, classNa
           </button>
         </div>
       </div>
+
+      {/* Au-dessus de la barre : la nouvelle du moment, le chemin vers sa commande, et, à plusieurs, pour qui est le prochain plat */}
+      {slug && table && (
+        <div
+          style={vars}
+          className={cn(
+            "pointer-events-none fixed inset-x-0 z-30 flex flex-col items-center gap-2 px-3 transition-[bottom] duration-300 ease-emphasized",
+            count > 0 ? "bottom-[calc(5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
+          )}
+        >
+          {notice && (
+            <div
+              role="status"
+              data-theme="light"
+              className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-lg bg-fg py-1.5 pr-1.5 pl-4 font-sans text-sm font-semibold text-surface shadow-lg"
+            >
+              <span className="min-w-0 flex-1 py-2">{notice}</span>
+              {news?.kind === "returned" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    table.store.clearNews();
+                    setCartOpen(true);
+                  }}
+                  className="h-11 shrink-0 rounded-md px-3 underline underline-offset-4"
+                >
+                  {labels.table.seeCart}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => (paid ? setFarewell(table.state.tab.id) : table.store.clearNews())}
+                aria-label={labels.table.close}
+                className="grid size-11 shrink-0 place-items-center rounded-md"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+          )}
+          {followed && (
+            <Link
+              href={`/${slug}/commande/${followed}${query}`}
+              prefetch={false}
+              className="pointer-events-auto flex h-11 items-center gap-1.5 rounded-lg bg-(--surface-raised,#fff) px-4 font-sans text-sm font-semibold text-(--fg) shadow-lg ring-1 ring-(--line-strong)"
+            >
+              {many ? labels.table.follow : labels.follow}
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </Link>
+          )}
+          <TablePanel table={table} who={who} labels={labels.table} onPick={setPicked} />
+        </div>
+      )}
+      {/* Le bas de la page reste lisible au-dessus de ce bloc. */}
+      {many && <div aria-hidden="true" style={vars} className="h-20 bg-(--page,var(--surface)) [background:var(--page-fill,var(--page,var(--surface)))]" />}
+
+      {/* « Êtes-vous avec eux ? » */}
+      {table && (
+        <TableAsk
+          open={asking === true && !askLater}
+          hints={table.state.hints}
+          labels={labels.table}
+          style={vars}
+          onAnswer={(choice) => table.store.join(choice)}
+          onClose={() => setAskLater(true)}
+        />
+      )}
 
       {/* La fiche d'un article */}
       <Dialog open={openItem !== null} onOpenChange={(open) => !open && setOpenItem(null)}>
@@ -196,6 +316,10 @@ export function MenuShell({ accent, ordering, items, labels, placeOrder, classNa
               <p className="font-display text-xl font-bold tabular-nums">
                 {openItem.price !== null ? formatPrice(openItem.price) : openItem.note}
               </p>
+              {/* À plusieurs : pour qui est ce plat. */}
+              {state && many && openItem.available && orderable(openItem) && (
+                <WhoPicker tab={state.tab} me={state.me} who={who} labels={labels.table} onPick={setPicked} className="-mx-1" />
+              )}
               {!openItem.available ? (
                 <p className="rounded-md bg-surface-sunken px-4 py-3 text-sm font-semibold text-fg-muted">
                   {labels.soldOut}
@@ -206,6 +330,7 @@ export function MenuShell({ accent, ordering, items, labels, placeOrder, classNa
                   <div className="mt-2 flex items-center gap-3">
                     <Stepper
                       labels={labels}
+                      name={openItem.name}
                       quantity={context.quantity(openItem.id)}
                       onAdd={() => context.add(openItem.id)}
                       onRemove={() => context.remove(openItem.id)}
@@ -216,7 +341,7 @@ export function MenuShell({ accent, ordering, items, labels, placeOrder, classNa
                         if (context.quantity(openItem.id) === 0) context.add(openItem.id);
                         setOpenItem(null);
                       }}
-                      className="h-12 flex-1 rounded-md bg-(--brand) px-4 font-semibold text-(--on-brand) transition-[filter] hover:brightness-105 active:translate-y-px"
+                      className="h-12 flex-1 rounded-md bg-(--brand) [background:var(--button-fill,var(--brand))] px-4 font-semibold text-(--button-ink,var(--on-brand)) transition-[filter] hover:brightness-105 active:translate-y-px"
                     >
                       {labels.add}
                     </button>
@@ -230,94 +355,38 @@ export function MenuShell({ accent, ordering, items, labels, placeOrder, classNa
 
       {/* Le panier */}
       <Dialog open={cartOpen && count > 0} onOpenChange={setCartOpen}>
-        <DialogContent data-theme="light" style={vars} className="sm:max-w-lg">
-          <DialogTitle>{labels.cartTitle}</DialogTitle>
-          <DialogDescription>
-            {ordering.mode === "whatsapp" ? labels.cartHintWhatsapp : labels.cartHintTable}
-          </DialogDescription>
-          <ul className="grid gap-3 border-y border-line py-4">
-            {lines.map(({ item, quantity }) => (
-              <li key={item.id} className="flex items-center gap-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{item.name}</span>
-                  <span className="text-sm text-fg-muted tabular-nums">
-                    {formatPrice((item.price ?? 0) * quantity)}
-                  </span>
-                </span>
-                <Stepper
-                  labels={labels}
-                  quantity={quantity}
-                  onAdd={() => context.add(item.id)}
-                  onRemove={() => context.remove(item.id)}
-                />
-              </li>
-            ))}
-          </ul>
-          <label className="grid gap-1.5 text-sm font-semibold">
-            {labels.note}
-            <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value.slice(0, 200))}
-              rows={2}
-              placeholder={labels.notePlaceholder}
-              className="rounded-md border border-line-strong bg-surface-raised px-3.5 py-2.5 text-base font-normal placeholder:text-fg-subtle focus-visible:border-fg focus-visible:outline-hidden"
+        <DialogContent data-theme="light" style={vars} onOpenAutoFocus={focusWindow} className="sm:max-w-lg">
+          {table && slug ? (
+            <TableBasket
+              table={table}
+              items={byId}
+              labels={labels}
+              onSent={({ tabId: id, repeated }) => {
+                setPicked(null);
+                setCurrentOrder(slug, id);
+                router.push(`/${slug}/commande/${id}${query}${repeated ? `${query ? "&" : "?"}deja=1` : ""}`);
+              }}
+              onFriend={(friend) => {
+                setPicked(friend);
+                setCartOpen(false);
+              }}
+              onAsk={() => setAskLater(false)}
             />
-          </label>
-          <p className="flex items-baseline justify-between">
-            <span className="text-fg-muted">{labels.total}</span>
-            <span className="font-display text-2xl font-bold tabular-nums">{formatPrice(total)}</span>
-          </p>
-          {error && (
-            <p role="alert" className="rounded-md bg-danger-soft px-4 py-3 text-sm font-medium text-danger-text">
-              {error}
-            </p>
+          ) : (
+            <LocalBasket
+              ordering={ordering}
+              lines={lines}
+              total={total}
+              note={note}
+              labels={labels}
+              onNote={setNote}
+              onAdd={context.add}
+              onRemove={context.remove}
+            />
           )}
-          <button
-            type="button"
-            onClick={send}
-            disabled={sending}
-            className="h-13 rounded-md bg-(--brand) px-4 text-base font-semibold text-(--on-brand) transition-[filter] hover:brightness-105 active:translate-y-px disabled:opacity-60"
-          >
-            {sending ? labels.sending : ordering.mode === "whatsapp" ? labels.sendWhatsapp : labels.send}
-          </button>
         </DialogContent>
       </Dialog>
     </MenuContext.Provider>
-  );
-}
-
-function Stepper({
-  labels,
-  quantity,
-  onAdd,
-  onRemove,
-}: {
-  labels: ShellLabels;
-  quantity: number;
-  onAdd: () => void;
-  onRemove: () => void;
-}) {
-  return (
-    <span className="flex h-12 shrink-0 items-center rounded-md border border-line-strong">
-      <button
-        type="button"
-        onClick={onRemove}
-        disabled={quantity === 0}
-        aria-label={labels.remove}
-        className="grid h-full w-11 place-items-center rounded-l-md disabled:opacity-30"
-      >
-        <Minus aria-hidden="true" className="size-4" />
-      </button>
-      <span className="w-6 text-center font-semibold tabular-nums">{quantity}</span>
-      <button
-        type="button"
-        onClick={onAdd}
-        aria-label={labels.add}
-        className="grid h-full w-11 place-items-center rounded-r-md"
-      >
-        <Plus aria-hidden="true" className="size-4" />
-      </button>
-    </span>
   );
 }
 
@@ -355,7 +424,7 @@ export function QuickAdd({ item, className }: { item: TemplateItem; className?: 
       onClick={() => add(item.id)}
       aria-label={`${addLabel} : ${item.name}`}
       className={cn(
-        "relative grid size-9 shrink-0 place-items-center rounded-full bg-(--brand) text-(--on-brand) transition-transform active:scale-90",
+        "relative grid size-9 shrink-0 place-items-center rounded-full bg-(--brand) [background:var(--button-fill,var(--brand))] text-(--button-ink,var(--on-brand)) transition-transform active:scale-90",
         className,
       )}
     >

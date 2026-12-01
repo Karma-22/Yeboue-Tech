@@ -1,13 +1,20 @@
+import type { StaticImageData } from "next/image";
 import type { TemplateId } from "@/config/templates";
 import type { EstablishmentType } from "@/lib/db/types";
+import barman from "@/assets/photos/bar-barman.jpg";
 import beerCold from "@/assets/photos/boisson-biere-fraiche.jpg";
 import beers from "@/assets/photos/boisson-bieres.jpg";
 import bissap from "@/assets/photos/boisson-bissap.jpg";
 import pineappleJuice from "@/assets/photos/boisson-jus-ananas.jpg";
 import bottledJuice from "@/assets/photos/boisson-jus-bouteilles.jpg";
 import orangeJuice from "@/assets/photos/boisson-jus-orange.jpg";
+import cappuccino from "@/assets/photos/cafe-cappuccino.jpg";
+import flames from "@/assets/photos/cuisine-flammes.jpg";
+import stall from "@/assets/photos/etal-brochettes.jpg";
+import coals from "@/assets/photos/braise-nuit.jpg";
 import nightGrill from "@/assets/photos/grillade-nuit.jpg";
 import chickens from "@/assets/photos/grillade-poulets.jpg";
+import roomService from "@/assets/photos/hotel-room-service.jpg";
 import grill from "@/assets/photos/maquis-poisson-braise.jpg";
 import alloco from "@/assets/photos/plat-alloco.jpg";
 import beignets from "@/assets/photos/plat-beignets-bouillie.jpg";
@@ -22,15 +29,16 @@ import chicken from "@/assets/photos/plat-poulet-braise.jpg";
 import rice from "@/assets/photos/plat-riz-gras.jpg";
 import leafSauce from "@/assets/photos/plat-sauce-feuille.jpg";
 import spaghetti from "@/assets/photos/plat-spaghetti.jpg";
+import livingRoom from "@/assets/photos/residence-salon.jpg";
 import smallFry from "@/assets/photos/snack-friture.jpg";
 import veggieSandwich from "@/assets/photos/snack-sandwich-crudites.jpg";
 import spread from "@/assets/photos/table-plats-du-pays.jpg";
-import { buildSample, sampleData, type Sample } from "./sample";
+import { buildSample, SAMPLES, type Sample } from "./sample";
 import type { TemplateData } from "./types";
 
 /*
  * Les maisons d'aperçu : des établissements inventés, un par modèle ou presque,
- * pour que les quatre-vingts aperçus ne montrent pas tous la même carte. Elles
+ * pour que les vingt aperçus ne montrent pas tous la même carte. Elles
  * ne servent qu'à /apercu et aux vignettes ; la création guidée part toujours
  * des cinq établissements de sample.ts.
  *
@@ -293,7 +301,7 @@ const HOUSE_FOR_TEMPLATE: Record<TemplateId, ShowcaseId | EstablishmentType> = {
   comptoir: "bar",
   palace: "hotel",
   magazine: "restaurant",
-  epure: "residence",
+  epure: "restaurant",
   marche: "maquis",
   carnet: "maquis",
   vitrine: "bar",
@@ -304,6 +312,21 @@ const HOUSE_FOR_TEMPLATE: Record<TemplateId, ShowcaseId | EstablishmentType> = {
   guirlande: "lucioles",
   ecolier: "mado",
   stade: "maquis",
+  marbre: "restaurant",
+  crepuscule: "bar",
+  clef: "hotel",
+};
+
+/** La photo de couverture qui montre un modèle sous son meilleur jour, quand ce n'est pas celle de sa maison. */
+const COVER_FOR_TEMPLATE: Partial<Record<TemplateId, StaticImageData>> = {
+  braise: coals,
+  "table-dhote": spread,
+  palace: roomService,
+  epure: livingRoom,
+  marche: stall,
+  carnet: cappuccino,
+  vitrine: barman,
+  marbre: flames,
 };
 
 /**
@@ -317,9 +340,7 @@ export function previewData(
   options: { withTable?: boolean } = {},
 ): TemplateData {
   const house = type ?? HOUSE_FOR_TEMPLATE[template];
-  if (house in SHOWCASES) {
-    const showcase: Showcase = SHOWCASES[house as ShowcaseId];
-    return buildSample(showcase, showcase.type, options);
-  }
-  return sampleData(house as EstablishmentType, options);
+  const cover = type ? undefined : COVER_FOR_TEMPLATE[template];
+  const showcase: Showcase = house in SHOWCASES ? SHOWCASES[house as ShowcaseId] : { ...SAMPLES[house as EstablishmentType], type: house as EstablishmentType };
+  return buildSample(cover ? { ...showcase, cover } : showcase, showcase.type, options);
 }

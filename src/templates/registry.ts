@@ -6,7 +6,7 @@ import type { Template } from "./types";
  * ajouter une ligne ici, et sa fiche dans src/config/templates.ts.
  *
  * Chaque modèle n'est chargé que lorsqu'une page le demande : le serveur ne lit
- * pas les quatre-vingts pour en afficher un.
+ * pas les vingt pour en afficher un.
  */
 const LOADERS: Record<TemplateId, () => Promise<Template>> = {
   braise: () => import("./braise").then((module) => module.Braise),
@@ -26,6 +26,9 @@ const LOADERS: Record<TemplateId, () => Promise<Template>> = {
   guirlande: () => import("./guirlande").then((module) => module.Guirlande),
   ecolier: () => import("./ecolier").then((module) => module.Ecolier),
   stade: () => import("./stade").then((module) => module.Stade),
+  marbre: () => import("./marbre").then((module) => module.Marbre),
+  crepuscule: () => import("./crepuscule").then((module) => module.Crepuscule),
+  clef: () => import("./clef").then((module) => module.Clef),
 };
 
 export function loadTemplate(id: TemplateId): Promise<Template> {

@@ -15,6 +15,7 @@ import { TemplateGallery } from "@/components/marketing/template-gallery";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { Container } from "@/components/ui/container";
 import { SIGNUP_PATH } from "@/config/site";
+import { TEMPLATE_IDS } from "@/config/templates";
 import { getDictionary, localePath, type Dictionary, type Locale, type SolutionId } from "@/i18n";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format";
@@ -173,10 +174,14 @@ export function HomePage({ locale }: { locale: Locale }) {
         </Container>
       </section>
 
-      {/* ——— Les dix modèles ——— */}
+      {/* ——— Les modèles ——— */}
       <section id="modeles" className="scroll-mt-16 overflow-x-clip border-t border-line">
         <Container className="py-20 sm:py-28">
-          <SectionHeading eyebrow={dict.templates.eyebrow} title={dict.templates.title} intro={dict.templates.intro} />
+          <SectionHeading
+            eyebrow={dict.templates.eyebrow.replace("{n}", String(TEMPLATE_IDS.length))}
+            title={dict.templates.title}
+            intro={dict.templates.intro.replace("{n}", String(TEMPLATE_IDS.length))}
+          />
           <div className="mt-12">
             <TemplateGallery dict={dict} />
           </div>

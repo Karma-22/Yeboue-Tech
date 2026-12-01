@@ -1,4 +1,4 @@
-import type { Item, OrderLine, OrderStatus } from "@/lib/db/types";
+import type { Item, Order, OrderLine, OrderStatus } from "@/lib/db/types";
 
 /* Le cycle d'une commande (ARCHITECTURE.md §9) : on n'avance que dans le sens des flèches. */
 
@@ -11,8 +11,21 @@ const NEXT: Record<OrderStatus, OrderStatus[]> = {
   cancelled: [],
 };
 
-export function canTransition(from: OrderStatus, to: OrderStatus): boolean {
-  return NEXT[from].includes(to);
+/** Le client ne peut qu'annuler, et seulement tant que personne n'a accepté. */
+const GUEST_NEXT: Partial<Record<OrderStatus, OrderStatus[]>> = { new: ["cancelled"] };
+
+export function canTransition(from: OrderStatus, to: OrderStatus, by: "staff" | "guest" = "staff"): boolean {
+  return by === "guest" ? (GUEST_NEXT[from]?.includes(to) ?? false) : NEXT[from].includes(to);
+}
+
+/** Les relances du client : au bout de deux minutes sans réponse, puis toutes les deux minutes, trois fois au plus. */
+export const NUDGE_AFTER_MS = 2 * 60_000;
+export const MAX_NUDGES = 3;
+
+/** Le client peut-il relancer le personnel maintenant ? */
+export function canNudge(order: Pick<Order, "status" | "createdAt" | "nudgedAt" | "nudges">, now: number): boolean {
+  // Cinq secondes de marge : l'horloge d'un téléphone n'est jamais tout à fait celle du serveur.
+  return order.status === "new" && (order.nudges ?? 0) < MAX_NUDGES && now - (order.nudgedAt ?? order.createdAt) >= NUDGE_AFTER_MS - 5_000;
 }
 
 /** Les états où il reste quelque chose à faire. */
@@ -39,16 +52,25 @@ export const CUSTOMER_STATUS: Record<OrderStatus, string> = {
   cancelled: "Commande annulée",
 };
 
-/** Le plus gros panier accepté : au-delà, c'est une erreur ou un abus. */
-export const MAX_LINES = 40;
+/** Le plus gros panier accepté, pour une grande table : au-delà, c'est une erreur ou un abus. */
+export const MAX_LINES = 120;
 export const MAX_QUANTITY = 50;
 
 export interface CartEntry {
   itemId: string;
   quantity: number;
+  /** Pour qui, quand plusieurs personnes remplissent le même panier. */
+  who?: string;
 }
 
 export type CartError = "empty" | "too-large" | "unknown-item" | "unavailable" | "no-price";
+
+/**
+ * Pourquoi une commande n'a pas été prise. La page l'écrit dans la langue du client (shell-labels.ts).
+ * « gone » : l'addition vient d'être payée, ou ce téléphone n'en fait plus partie.
+ * « already » : quelqu'un d'autre à table vient d'envoyer, il ne reste rien dans le panier.
+ */
+export type OrderProblem = CartError | "too-many" | "unreadable" | "closed" | "no-table" | "locked" | "gone" | "already";
 
 /**
  * Construit les lignes d'une commande à partir du panier envoyé par le
@@ -63,20 +85,22 @@ export function buildOrderLines(
   if (cart.length > MAX_LINES) return { error: "too-large" };
 
   const byId = new Map(items.map((item) => [item.id, item]));
-  const quantities = new Map<string, number>();
-  for (const entry of cart) {
-    if (!Number.isInteger(entry.quantity) || entry.quantity < 1) return { error: "too-large" };
-    quantities.set(entry.itemId, (quantities.get(entry.itemId) ?? 0) + entry.quantity);
+  // Le même article, pour la même personne, ne fait qu'une ligne.
+  const merged = new Map<string, CartEntry>();
+  for (const { itemId, quantity, who } of cart) {
+    if (!Number.isInteger(quantity) || quantity < 1) return { error: "too-large" };
+    const key = `${who ?? ""}/${itemId}`;
+    merged.set(key, { itemId, who, quantity: (merged.get(key)?.quantity ?? 0) + quantity });
   }
 
   const lines: OrderLine[] = [];
-  for (const [itemId, quantity] of quantities) {
+  for (const { itemId, quantity, who } of merged.values()) {
     if (quantity > MAX_QUANTITY) return { error: "too-large", itemId };
     const item = byId.get(itemId);
     if (!item) return { error: "unknown-item", itemId };
     if (!item.available) return { error: "unavailable", itemId };
     if (item.price === null) return { error: "no-price", itemId };
-    lines.push({ itemId, name: item.name, price: item.price, quantity });
+    lines.push({ itemId, name: item.name, price: item.price, quantity, ...(who === undefined ? {} : { who }) });
   }
 
   return { lines, total: lines.reduce((sum, line) => sum + line.price * line.quantity, 0) };

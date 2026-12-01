@@ -5,7 +5,7 @@ import type { Dictionary } from "@/i18n";
 import { cn } from "@/lib/utils/cn";
 
 /**
- * Les dix modèles de page, chacun dans son téléphone. Une rangée qui défile
+ * Les modèles de page, chacun dans son téléphone. Une rangée qui défile
  * sur téléphone, une grille sur grand écran ; chaque carte ouvre le modèle
  * pour de vrai, avec une carte d'exemple.
  */
@@ -22,7 +22,7 @@ export function TemplateGallery({ dict }: { dict: Dictionary }) {
               )}
             >
               <span className="relative block aspect-[9/15] overflow-hidden rounded-[1.3rem] bg-surface-sunken">
-                {/* Des captures d'écran légères : dix pages vivantes pèseraient trop lourd ici. */}
+                {/* Des captures d'écran légères : vingt pages vivantes pèseraient trop lourd ici. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/modeles/${id}.webp`}

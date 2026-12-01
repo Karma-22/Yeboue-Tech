@@ -3,6 +3,7 @@ import "server-only";
 import { FieldValue } from "firebase-admin/firestore";
 import { DEFAULT_ACCENT, DEFAULT_TEMPLATE } from "@/config/templates";
 import { assertWritable, db, many, one } from "./core";
+import { removeDevicesOf } from "./push";
 import type { Establishment, EstablishmentType, Member, Role, Subscription, UserProfile } from "./types";
 
 const establishments = () => db().collection("establishments");
@@ -157,6 +158,8 @@ export async function addMember(
 
 export async function removeMember(establishmentId: string, userId: string): Promise<void> {
   await assertWritable();
+  // Ses téléphones d'abord : même si la suite échoue, il ne reçoit plus les commandes.
+  await removeDevicesOf(establishmentId, userId);
   const batch = db().batch();
   batch.delete(members(establishmentId).doc(userId));
   batch.update(db().collection("users").doc(userId), {

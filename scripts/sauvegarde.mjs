@@ -40,7 +40,7 @@ const SKIPPED = new Set(["emailCodes", "system"]);
  * Une nouvelle sous-collection rangée ailleurs que sous un établissement doit être ajoutée ici.
  */
 const WITH_SUBCOLLECTIONS = new Set(["establishments"]);
-const KNOWN_SUBCOLLECTIONS = ["members", "categories", "items", "zones", "tables", "orders", "reviews", "stats"];
+const KNOWN_SUBCOLLECTIONS = ["members", "categories", "items", "zones", "tables", "tabs", "orders", "reviews", "stats"];
 /**
  * Lire toute la base coûte une lecture par document. L'offre gratuite de Firebase
  * en permet 50 000 par jour : au-delà de 40 000 documents, on s'arrête plutôt que

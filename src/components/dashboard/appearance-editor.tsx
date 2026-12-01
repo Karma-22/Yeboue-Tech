@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
-import { Check } from "lucide-react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { Check, Eye, Image as ImageIcon, LayoutTemplate, Palette, Type } from "lucide-react";
 import { motion } from "motion/react";
 import { saveAppearance, setPageImage } from "@/app/app/[estId]/actions";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FormNotice } from "@/components/ui/form-notice";
 import { Spinner } from "@/components/ui/spinner";
 import {
-  ACCENT_PRESETS,
   TEMPLATE_FAMILIES,
   TEMPLATE_IDS,
   TEMPLATES,
@@ -17,9 +17,13 @@ import {
 } from "@/config/templates";
 import type { EstablishmentType } from "@/lib/db/types";
 import type { UploadedPhoto } from "@/lib/images/resize";
+import { isPreviewReady, sendToPreview } from "@/lib/theme/live-preview";
+import { EMPTY_THEME, encodeTheme, isEmptyTheme, type PageTheme } from "@/lib/theme/types";
 import { cn } from "@/lib/utils/cn";
 import { isHexColor } from "@/lib/utils/color";
 import type { FormState } from "@/lib/validation/forms";
+import { ColorsPanel } from "./appearance/colors-panel";
+import { FontsPanel } from "./appearance/fonts-panel";
 import { PhotoInput } from "./photo-input";
 
 interface AppearanceEditorProps {
@@ -27,6 +31,7 @@ interface AppearanceEditorProps {
   type: EstablishmentType;
   template: TemplateId;
   accentColor: string;
+  theme: PageTheme | null;
   logoUrl: string | null;
   coverUrl: string | null;
   /** Le texte du bouton : « Enregistrer », ou « Continuer » dans la création guidée. */
@@ -45,37 +50,65 @@ const FAMILIES: { id: TemplateFamily | "all"; name: string; ids: readonly Templa
   ),
 ];
 
-/** Le choix du modèle, de la couleur, du logo et de la couverture, avec l'aperçu sur un téléphone. */
+const TABS = [
+  { id: "modele", name: "Modèle", icon: LayoutTemplate },
+  { id: "couleurs", name: "Couleurs", icon: Palette },
+  { id: "polices", name: "Polices", icon: Type },
+  { id: "images", name: "Images", icon: ImageIcon },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+/**
+ * L'apparence de la page : modèle, couleurs, polices, logo et couverture, avec
+ * l'aperçu sur un téléphone. L'aperçu ne se recharge que si le modèle change :
+ * pour le reste, il suit chaque geste.
+ */
 export function AppearanceEditor(props: AppearanceEditorProps) {
   const { establishmentId, type, submitLabel, after } = props;
   const [template, setTemplate] = useState(props.template);
   const [family, setFamily] = useState<TemplateFamily | "all">("all");
   const shown = FAMILIES.find((entry) => entry.id === family)?.ids ?? TEMPLATE_IDS;
   const [colour, setColour] = useState(props.accentColor.toUpperCase());
+  const [theme, setTheme] = useState<PageTheme>(props.theme ?? EMPTY_THEME);
+  const [tab, setTab] = useState<Tab>("modele");
+  const [fullPreview, setFullPreview] = useState(false);
   const [logo, setLogo] = useState(asPhoto(props.logoUrl));
   const [cover, setCover] = useState(asPhoto(props.coverUrl));
   const [imageError, setImageError] = useState<string | null>(null);
   const [, startImage] = useTransition();
 
-  const previewOf = (id: TemplateId, hex: string) => `/apercu/${id}?cadre=1&type=${type}&couleur=${hex.slice(1)}`;
-  const [preview, setPreview] = useState(previewOf(template, colour));
-  const timer = useRef<number>(undefined);
-  // L'aperçu attend que le choix se pose : glisser dans le nuancier ne recharge pas la page vingt fois.
-  const refresh = (id: TemplateId, hex: string) => {
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setPreview(previewOf(id, hex)), 450);
+  const previewOf = (id: TemplateId, options: { framed: boolean }) => {
+    const search = new URLSearchParams({ ...(options.framed ? { cadre: "1" } : {}), type, couleur: colour.slice(1) });
+    if (!isEmptyTheme(theme)) search.set("theme", encodeTheme(theme));
+    return `/apercu/${id}?${search}`;
   };
+  // L'adresse de l'aperçu n'est fabriquée qu'au changement de modèle ; ensuite, les réglages lui sont envoyés en direct.
+  const [preview, setPreview] = useState(() => previewOf(template, { framed: true }));
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const send = () => sendToPreview(frame.current, { accent: colour, theme });
+    send();
+    const onMessage = (event: MessageEvent) => isPreviewReady(event, frame.current) && send();
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [colour, theme, preview]);
+
   const pickTemplate = (id: TemplateId) => {
     setTemplate(id);
-    refresh(id, colour);
+    setPreview(previewOf(id, { framed: true }));
   };
   const pickColour = (hex: string) => {
-    setColour(hex.toUpperCase());
-    if (isHexColor(hex)) refresh(template, hex.toUpperCase());
+    if (isHexColor(hex)) setColour(hex.toUpperCase());
   };
+
+  // Ce qui est à l'écran, et ce qui est enregistré : « enregistrée » ne reste pas affiché quand on change autre chose.
+  const shownSettings = [template, colour, isEmptyTheme(theme) ? "" : JSON.stringify(theme)].join("|");
+  const [savedSettings, setSavedSettings] = useState(shownSettings);
+  const unsaved = shownSettings !== savedSettings;
 
   const [state, action, pending] = useActionState(async (previous: FormState, formData: FormData) => {
     const result = await saveAppearance(establishmentId, previous, formData);
+    if (result.ok) setSavedSettings(["template", "accentColor", "theme"].map((name) => String(formData.get(name) ?? "")).join("|"));
     if (result.ok && after) await after();
     return result;
   }, {});
@@ -90,11 +123,36 @@ export function AppearanceEditor(props: AppearanceEditorProps) {
 
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
-      <form action={action} className="grid content-start gap-10">
+      <form action={action} className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
         <input type="hidden" name="template" value={template} />
         <input type="hidden" name="accentColor" value={colour} />
+        <input type="hidden" name="theme" value={isEmptyTheme(theme) ? "" : JSON.stringify(theme)} />
 
-        <fieldset>
+        <div role="tablist" aria-label="Apparence" className="flex gap-1 rounded-full bg-surface-sunken p-1">
+          {TABS.map(({ id, name, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`onglet-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`panneau-${id}`}
+              onClick={() => setTab(id)}
+              className={cn(
+                "relative flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-2 text-sm font-semibold transition-colors",
+                tab === id ? "text-surface" : "text-fg-muted hover:text-fg",
+              )}
+            >
+              {tab === id && (
+                <motion.span layoutId="onglet-apparence" className="absolute inset-0 rounded-full bg-fg" transition={{ type: "spring", stiffness: 420, damping: 36 }} />
+              )}
+              <Icon aria-hidden="true" className="relative hidden size-4 shrink-0 sm:block" />
+              <span className="relative truncate">{name}</span>
+            </button>
+          ))}
+        </div>
+
+        <fieldset id="panneau-modele" role="tabpanel" aria-labelledby="onglet-modele" className="min-w-0" hidden={tab !== "modele"}>
           <legend className="font-display text-lg font-bold">Le modèle</legend>
           <p className="mt-1 text-sm text-fg-muted">
             {TEMPLATE_IDS.length} mises en page, rangées par famille. Vous pourrez en changer quand vous voudrez : votre carte
@@ -131,7 +189,7 @@ export function AppearanceEditor(props: AppearanceEditorProps) {
                   onClick={() => pickTemplate(id)}
                   aria-pressed={selected}
                   title={TEMPLATES[id].description}
-                  className="group relative rounded-lg p-1.5 text-left"
+                  className="group relative flex flex-col rounded-lg p-1.5 text-left"
                 >
                   {selected && (
                     <motion.span
@@ -163,7 +221,7 @@ export function AppearanceEditor(props: AppearanceEditorProps) {
             <strong>{TEMPLATES[template].name}.</strong> {TEMPLATES[template].description}{" "}
             <span className="text-fg-muted">Pensé pour : {TEMPLATES[template].suits.toLowerCase()}.</span>{" "}
             <a
-              href={previewOf(template, isHexColor(colour) ? colour : props.accentColor).replace("cadre=1&", "")}
+              href={previewOf(template, { framed: false })}
               target="_blank"
               rel="noopener"
               className="font-semibold whitespace-nowrap underline underline-offset-4"
@@ -173,41 +231,18 @@ export function AppearanceEditor(props: AppearanceEditorProps) {
           </p>
         </fieldset>
 
-        <fieldset>
-          <legend className="font-display text-lg font-bold">La couleur</legend>
-          <p className="mt-1 text-sm text-fg-muted">
-            Celle de votre enseigne. Elle s&apos;applique au modèle choisi, quel qu&apos;il soit.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            {ACCENT_PRESETS.map((preset) => (
-              <button
-                key={preset.value}
-                type="button"
-                onClick={() => pickColour(preset.value)}
-                aria-label={preset.name}
-                aria-pressed={colour === preset.value.toUpperCase()}
-                title={preset.name}
-                style={{ backgroundColor: preset.value }}
-                className={cn(
-                  "size-10 rounded-full ring-offset-2 ring-offset-surface transition-transform hover:scale-110",
-                  colour === preset.value.toUpperCase() && "ring-2 ring-fg",
-                )}
-              />
-            ))}
-            <label className="ml-1 flex h-10 items-center gap-2 rounded-full border border-line-strong pr-4 pl-1.5 text-sm font-semibold">
-              <input
-                type="color"
-                value={isHexColor(colour) ? colour : "#F2622E"}
-                onChange={(event) => pickColour(event.target.value)}
-                className="size-7 cursor-pointer rounded-full border-0 bg-transparent p-0"
-              />
-              Une autre
-            </label>
-          </div>
-          {state.errors?.accentColor && <p className="mt-2 text-sm font-medium text-danger-text">{state.errors.accentColor}</p>}
-        </fieldset>
+        <div id="panneau-couleurs" role="tabpanel" aria-labelledby="onglet-couleurs" hidden={tab !== "couleurs"}>
+          <ColorsPanel template={template} accent={colour} theme={theme} onAccent={pickColour} onTheme={setTheme} />
+          {(state.errors?.accentColor || state.errors?.theme) && (
+            <p className="mt-2 text-sm font-medium text-danger-text">{state.errors.accentColor ?? state.errors.theme}</p>
+          )}
+        </div>
 
-        <fieldset>
+        <div id="panneau-polices" role="tabpanel" aria-labelledby="onglet-polices" hidden={tab !== "polices"}>
+          {tab === "polices" && <FontsPanel template={template} theme={theme} onTheme={setTheme} />}
+        </div>
+
+        <fieldset id="panneau-images" role="tabpanel" aria-labelledby="onglet-images" className="min-w-0" hidden={tab !== "images"}>
           <legend className="font-display text-lg font-bold">Vos images</legend>
           <p className="mt-1 text-sm text-fg-muted">
             Le logo, et la grande photo du haut de la page. Elles sont enregistrées dès que vous les choisissez.
@@ -233,10 +268,24 @@ export function AppearanceEditor(props: AppearanceEditorProps) {
         </fieldset>
 
         <div className="grid gap-4">
-          <FormNotice state={state} />
-          <Button type="submit" size="lg" loading={pending} className="justify-self-start">
-            {submitLabel}
-          </Button>
+          {unsaved && !pending && state.ok !== false && (
+            <p className="text-sm font-medium text-fg-muted">Vos changements ne sont pas encore enregistrés.</p>
+          )}
+          {(!unsaved || !state.ok) && <FormNotice state={state} />}
+          {/* Sur téléphone, l'aperçu n'a pas de place à côté : il s'ouvre, et les deux boutons restent sous le pouce. */}
+          <div className="sticky bottom-0 -mx-5 flex gap-3 border-t border-line bg-surface/95 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0">
+            <button
+              type="button"
+              onClick={() => setFullPreview(true)}
+              className="flex h-13 items-center gap-2 rounded-md border border-line-strong px-4 font-semibold lg:hidden"
+            >
+              <Eye aria-hidden="true" className="size-5" />
+              Aperçu
+            </button>
+            <Button type="submit" size="lg" loading={pending} className="flex-1 lg:flex-none">
+              {submitLabel}
+            </Button>
+          </div>
         </div>
       </form>
 
@@ -254,6 +303,7 @@ export function AppearanceEditor(props: AppearanceEditorProps) {
               </p>
               <iframe
                 key={preview}
+                ref={frame}
                 src={preview}
                 title="Aperçu du modèle"
                 className="relative h-[780px] w-[390px] origin-top-left scale-[0.7205]"
@@ -262,6 +312,13 @@ export function AppearanceEditor(props: AppearanceEditorProps) {
           </div>
         </div>
       </aside>
+
+      <Dialog open={fullPreview} onOpenChange={setFullPreview}>
+        <DialogContent className="h-[calc(100dvh-2rem)] max-h-none grid-rows-[auto_minmax(0,1fr)] gap-3 p-3 pt-4">
+          <DialogTitle className="px-2">Aperçu</DialogTitle>
+          {fullPreview && <iframe src={previewOf(template, { framed: true })} title="Aperçu du modèle" className="size-full rounded-md bg-surface-sunken" />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

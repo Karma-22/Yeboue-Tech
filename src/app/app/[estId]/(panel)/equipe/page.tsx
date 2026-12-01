@@ -4,7 +4,6 @@ import { ActionButton, CopyButton, MemberControl } from "@/components/dashboard/
 import { InviteForm } from "@/components/dashboard/forms";
 import { PageHeader, Section } from "@/components/dashboard/page-header";
 import { Badge } from "@/components/ui/badge";
-import { PLANS } from "@/config/plans";
 import { site } from "@/config/site";
 import { ROLE_HINTS, ROLE_LABELS } from "@/lib/auth/permissions";
 import { requireAccess } from "@/lib/auth/session";
@@ -19,13 +18,13 @@ export default async function TeamPage({ params }: PageProps<"/app/[estId]/equip
   const { establishment } = await requireAccess(estId, "team.manage");
   const panel = panelState(establishment);
   const [members, invitations] = await Promise.all([listMembers(estId), listInvitations(estId)]);
-  const plan = panel.plan ?? PLANS.menu;
+
 
   return (
     <>
       <PageHeader
         title="Équipe"
-        description={`Chaque personne a son propre compte et son rôle. Votre offre donne ${plan.maxMembers} accès ; ${members.length + invitations.length} sont pris.`}
+        description={`Chaque personne a son propre compte et son rôle. Vous avez ${panel.maxMembers} accès ; ${members.length + invitations.length} sont pris.`}
       />
       <div className="grid gap-6">
         <Section title="Les membres">

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -22,6 +23,16 @@ import { can, ROLE_LABELS, type Action } from "@/lib/auth/permissions";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState, type PanelState } from "@/lib/billing/panel";
 import { cn } from "@/lib/utils/cn";
+
+/*
+ * Le tableau de bord peut s'ajouter à l'écran d'accueil, comme une application :
+ * sur iPhone, c'est la condition pour recevoir les notifications. Les pages des
+ * restaurants, elles, n'y invitent pas leurs clients.
+ */
+export const metadata: Metadata = {
+  manifest: "/app.webmanifest",
+  appleWebApp: { capable: true, title: site.name, statusBarStyle: "default" },
+};
 
 const ITEMS: (PanelNavItem & { needs?: Action })[] = [
   { path: "", label: "Accueil", icon: <House aria-hidden="true" /> },

@@ -49,6 +49,15 @@ export function canEdit(state: SubscriptionState): boolean {
 }
 
 /**
+ * L'offre qui s'applique à cet instant. Tant que rien n'a été payé, l'essai ouvre
+ * tout, quelle que soit l'offre choisie (REPONSES.md, M.6) : le choix dit
+ * seulement ce que le gérant gardera ensuite.
+ */
+export function currentPlan(subscription: Subscription): PlanId {
+  return subscription.periodEndsAt === null ? TRIAL.plan : subscription.plan;
+}
+
+/**
  * La seule fonction qui dit si un établissement a droit à une fonction payante.
  * En mode limité, hors ligne ou suspendu, plus aucune n'est ouverte.
  */
@@ -56,7 +65,7 @@ export function hasFeature(subscription: Subscription | null, feature: Feature, 
   if (!subscription) return false;
   const state = subscriptionState(subscription, now);
   if (state !== "trial" && state !== "active" && state !== "grace") return false;
-  return PLANS[subscription.plan].features.includes(feature);
+  return PLANS[currentPlan(subscription)].features.includes(feature);
 }
 
 /** Jours entiers restants avant la prochaine échéance ; 0 si elle est passée. */

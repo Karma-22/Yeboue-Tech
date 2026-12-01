@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { TemplateCategory, TemplateItem } from "../types";
 
 /* De petits outils de texte et de tri, communs aux modèles. */
@@ -34,4 +35,15 @@ export function ingredientsOf(item: TemplateItem, max = 5): string[] {
     .map((part) => part.trim())
     .filter((part) => part.length > 1 && part.length <= 28);
   return parts.length >= 2 ? parts.slice(0, max) : [];
+}
+
+/**
+ * À poser sur un grand titre : le nombre de lettres de son plus long mot (`--longest`). La feuille de
+ * style du modèle s'en sert pour écrire un très long nom un peu plus petit, plutôt que de le couper :
+ * `min(15vw, calc(88vw / (var(--longest, 1) * var(--title-em, 0.59))))`, où 88vw est la place
+ * disponible et 0.59 la largeur moyenne d'une lettre de sa police.
+ */
+export function fit(text: string): CSSProperties {
+  const longest = Math.max(1, ...text.split(/\s+/).map((word) => Array.from(word).length));
+  return { "--longest": longest } as CSSProperties;
 }

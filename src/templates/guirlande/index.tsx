@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { CategoryNav } from "@/components/public/category-nav";
 import { ItemTrigger, QuickAdd } from "@/components/public/menu-shell";
 import { TemplateStyle } from "../kit/style";
+import { fit } from "../kit/text";
 import { ContactLinks, LanguageLink, navOf, Photo, placeOf, PoweredBy, priceOf, sectionId } from "../parts";
 import type { Template } from "../types";
 import { GuirlandeMotion } from "./motion";
@@ -62,7 +63,7 @@ export const Guirlande: Template = ({ data }) => (
         </div>
       )}
       <p className="gld-kind">{[data.typeLabel, data.district].filter(Boolean).join(" · ")}</p>
-      <h1 className="gld-name">{data.name}</h1>
+      <h1 className="gld-name" style={fit(data.name)}>{data.name}</h1>
       {data.description && <p className="gld-intro">{data.description}</p>}
       {data.coverUrl && <Photo eager src={data.coverUrl} className="gld-cover" />}
     </header>

@@ -8,17 +8,17 @@ export const FONTS: FontFile[] = [
 
 export const STYLE = css`
 .gbk {
-  --ink: #101826;
-  --body: #f6f3ea;
-  --road: #262b33;
+  --ink: var(--card-ink);
+  --body: var(--card);
+  --road: var(--banner);
   min-height: 100dvh;
   padding-bottom: 7rem;
   overflow-x: clip;
-  background: var(--brand-soft);
-  color: var(--ink);
+  background: var(--page-fill);
+  color: var(--page-ink);
   font-family: var(--font-hanken), system-ui, sans-serif;
 }
-.gbk-kanit { font-family: "Kanit", var(--font-hanken), sans-serif; font-style: italic; text-transform: uppercase; }
+.gbk-kanit { font-family: var(--title-font, "Kanit"), var(--font-hanken), sans-serif; font-style: italic; text-transform: var(--title-case, uppercase); }
 
 /* Le haut : la plaque du lieu, la table, la langue */
 .gbk-hero { padding-top: 1rem; }
@@ -28,7 +28,7 @@ export const STYLE = css`
 .gbk-chip {
   display: inline-flex; align-items: center; height: 2.25rem; padding: 0 0.875rem;
   border-radius: 0.5rem; background: var(--ink); color: var(--body);
-  font: italic 600 0.9375rem/1 "Kanit", sans-serif; letter-spacing: 0.03em; text-transform: uppercase;
+  font: italic 600 0.9375rem/1 var(--title-font, "Kanit"), sans-serif; letter-spacing: 0.03em; text-transform: var(--title-case, uppercase);
 }
 
 /* Un car : la carrosserie, sa plaque, ses vitres, ses bandes, ses roues */
@@ -40,19 +40,19 @@ export const STYLE = css`
   background: var(--body);
   border: 3px solid var(--ink);
   border-radius: 1.75rem 1.1rem 1rem 1rem;
-  box-shadow: 0 0.4rem 0 rgb(16 24 38 / 0.14);
+  box-shadow: 0 0.4rem 0 color-mix(in srgb, var(--ink) 14%, transparent);
 }
 .gbk-board {
   display: flex; align-items: center; gap: 0.625rem;
   margin: 0 1rem; padding: 0.5rem 0.875rem;
   border-radius: 0.5rem; background: var(--ink); color: var(--body);
-  font: italic 600 1rem/1.15 "Kanit", sans-serif; letter-spacing: 0.04em; text-transform: uppercase;
+  font: italic 600 1rem/1.15 var(--title-font, "Kanit"), sans-serif; letter-spacing: 0.04em; text-transform: var(--title-case, uppercase);
 }
 h2.gbk-board { font-size: 1.375rem; }
 .gbk-num {
   display: grid; place-items: center; flex: none; width: 2.1rem; height: 2.1rem;
   border-radius: 50%; background: var(--brand); color: var(--on-brand);
-  font: italic 800 1.0625rem/1 "Kanit", sans-serif;
+  font: italic 800 1.0625rem/1 var(--title-font, "Kanit"), sans-serif;
 }
 .gbk-count { margin-left: auto; font-size: 0.8125rem; opacity: 0.6; font-variant-numeric: tabular-nums; }
 
@@ -65,7 +65,7 @@ h2.gbk-board { font-size: 1.375rem; }
 .gbk-win { display: block; width: 100%; }
 .gbk-glass {
   position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden;
-  border: 5px solid var(--ink); border-radius: 1.4rem 1.4rem 0.8rem 0.8rem; background: #1c2634;
+  border: 5px solid var(--ink); border-radius: 1.4rem 1.4rem 0.8rem 0.8rem; background: color-mix(in srgb, var(--ink) 88%, var(--body));
 }
 .gbk-glass img { width: 100%; height: 100%; object-fit: cover; }
 /* Le reflet sur la vitre */
@@ -77,19 +77,19 @@ h2.gbk-board { font-size: 1.375rem; }
 .gbk-full {
   position: absolute; left: -12%; right: -12%; top: 36%; z-index: 1; transform: rotate(-8deg);
   background: var(--ink); color: var(--body); text-align: center;
-  font: italic 800 0.9375rem/1.9 "Kanit", sans-serif; letter-spacing: 0.16em; text-transform: uppercase;
+  font: italic 800 0.9375rem/1.9 var(--title-font, "Kanit"), sans-serif; letter-spacing: 0.16em; text-transform: var(--title-case, uppercase);
 }
 .gbk-what { display: block; padding: 0.5rem 0.125rem 0; }
 .gbk-item { display: block; font-weight: 700; font-size: 1rem; line-height: 1.2; }
 .gbk-desc {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  margin-top: 0.2rem; font-size: 0.8125rem; line-height: 1.3; color: rgb(16 24 38 / 0.66);
+  margin-top: 0.2rem; font-size: 0.8125rem; line-height: 1.3; color: color-mix(in srgb, var(--ink) 66%, transparent);
 }
 /* Le prix : la vignette du tarif, penchée comme les lettres */
 .gbk-fare {
   display: inline-block; margin-top: 0.45rem; padding: 0.2rem 0.6rem; border-radius: 0.2rem;
   background: var(--brand); color: var(--on-brand); transform: skewX(-10deg);
-  font: italic 800 1.0625rem/1.15 "Kanit", sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+  font: italic 800 1.0625rem/1.15 var(--title-font, "Kanit"), sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 /* Le bouton tient dans le coin de la vitre, quelle que soit sa largeur (la vitre est en 4/3 : 75cqw de haut) */
 .gbk .gbk-add {
@@ -105,7 +105,7 @@ h2.gbk-board { font-size: 1.375rem; }
 
 .gbk-wheel {
   position: absolute; bottom: -1.65rem; width: 3.4rem; height: 3.4rem; border-radius: 50%;
-  background: radial-gradient(circle, var(--body) 0 17%, var(--ink) 18% 23%, #cbc8bf 24% 52%, var(--ink) 53%);
+  background: radial-gradient(circle, var(--body) 0 17%, var(--ink) 18% 23%, color-mix(in srgb, var(--ink) 22%, var(--body)) 24% 52%, var(--ink) 53%);
   box-shadow: 0 0 0 0.22rem var(--body);
 }
 /* Les rayons : sans eux, on ne verrait pas la roue tourner */
@@ -129,8 +129,8 @@ h2.gbk-board { font-size: 1.375rem; }
 .gbk-lead .gbk-glass { aspect-ratio: auto; height: clamp(6.5rem, 30vw, 10.5rem); }
 .gbk-name {
   margin: 0.5rem 1rem 0;
-  font: italic 800 clamp(3rem, 15.5vw, 6.75rem)/0.86 "Kanit", var(--font-hanken), sans-serif;
-  letter-spacing: -0.01em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere;
+  font: italic 800 clamp(2rem, min(15.5vw, calc(81vw / (var(--longest, 1) * var(--title-em-caps, 0.589)))), 6.75rem)/0.86 var(--title-font, "Kanit"), var(--font-hanken), sans-serif;
+  letter-spacing: -0.01em; text-transform: var(--title-case, uppercase); text-wrap: balance; overflow-wrap: anywhere;
   text-shadow: 0.045em 0.045em 0 var(--brand);
 }
 /* Le slogan peint sur le bas de caisse, qui file */
@@ -140,7 +140,7 @@ h2.gbk-board { font-size: 1.375rem; }
 @keyframes gbk-slide { to { transform: translateX(-50%); } }
 .gbk-road {
   height: 1.6rem; margin-top: 1.5rem;
-  background: repeating-linear-gradient(90deg, #e9e4d6 0 1.4rem, transparent 1.4rem 2.8rem) center / 100% 0.18rem no-repeat, var(--road);
+  background: repeating-linear-gradient(90deg, var(--banner-ink) 0 1.4rem, transparent 1.4rem 2.8rem) center / 100% 0.18rem no-repeat, var(--road);
 }
 
 /* La plaque des destinations : les catégories */
@@ -148,8 +148,8 @@ h2.gbk-board { font-size: 1.375rem; }
 .gbk-nav { padding: 0 0.5rem; }
 .gbk-nav-link {
   display: flex; align-items: center; height: 3rem; padding: 0 0.875rem;
-  border-bottom: 0.25rem solid transparent; color: rgb(246 243 234 / 0.62);
-  font: italic 600 1rem/1 "Kanit", sans-serif; letter-spacing: 0.04em; text-transform: uppercase;
+  border-bottom: 0.25rem solid transparent; color: color-mix(in srgb, var(--body) 62%, transparent);
+  font: italic 600 1rem/1 var(--title-font, "Kanit"), sans-serif; letter-spacing: 0.04em; text-transform: var(--title-case, uppercase);
 }
 .gbk-nav-on { border-bottom-color: var(--brand); color: var(--body); }
 
@@ -157,8 +157,8 @@ h2.gbk-board { font-size: 1.375rem; }
 .gbk-line { scroll-margin-top: 3.5rem; padding-top: 1.5rem; }
 
 /* Les articles sans photo : le tableau des tarifs */
-.gbk-fares { margin: 1rem 1rem 0; border-top: 2px dashed rgb(16 24 38 / 0.25); }
-.gbk-fares li { display: flex; align-items: center; gap: 0.75rem; border-bottom: 2px dashed rgb(16 24 38 / 0.25); }
+.gbk-fares { margin: 1rem 1rem 0; border-top: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent); }
+.gbk-fares li { display: flex; align-items: center; gap: 0.75rem; border-bottom: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent); }
 .gbk-fare-row { flex: 1; min-width: 0; padding: 0.7rem 0; }
 .gbk-fare-row[data-soldout] { opacity: 0.5; }
 .gbk-fare-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
@@ -175,18 +175,18 @@ h2.gbk-board { font-size: 1.375rem; }
 }
 .gbk-rear::before { left: 1rem; }
 .gbk-rear::after { right: 1rem; }
-.gbk-thanks { font: 400 2.25rem/1.15 "Yellowtail", cursive; color: var(--brand-text-dark); }
-.gbk-where { margin-top: 0.75rem; font-size: 0.9375rem; line-height: 1.5; color: rgb(246 243 234 / 0.72); }
+.gbk-thanks { font: 400 2.25rem/1.15 "Yellowtail", cursive; color: var(--body); }
+.gbk-where { margin-top: 0.75rem; font-size: 0.9375rem; line-height: 1.5; color: color-mix(in srgb, var(--body) 72%, transparent); }
 .gbk-tag {
   display: inline-flex; align-items: stretch; overflow: hidden; margin-top: 1.25rem;
   border: 2px solid #111; border-radius: 0.4rem; background: #fff; color: #111;
-  font: italic 800 1.375rem/1 "Kanit", sans-serif; letter-spacing: 0.05em; font-variant-numeric: tabular-nums;
+  font: italic 800 1.375rem/1 var(--title-font, "Kanit"), sans-serif; letter-spacing: 0.05em; font-variant-numeric: tabular-nums;
 }
 .gbk-tag b { display: grid; place-items: center; padding: 0 0.45rem; background: var(--brand); color: var(--on-brand); font-size: 0.75rem; letter-spacing: 0; }
 .gbk-tag span { padding: 0.55rem 0.8rem; }
 .gbk-contact { justify-content: center; margin-top: 1rem; }
-.gbk-contact a { height: 2.75rem; padding: 0 1rem; border: 2px solid rgb(246 243 234 / 0.4); border-radius: 0.5rem; font-weight: 600; font-size: 0.875rem; }
-.gbk-by { margin-top: 1.5rem; color: rgb(246 243 234 / 0.5); }
+.gbk-contact a { height: 2.75rem; padding: 0 1rem; border: 2px solid color-mix(in srgb, var(--body) 40%, transparent); border-radius: 0.5rem; font-weight: 600; font-size: 0.875rem; }
+.gbk-by { margin-top: 1.5rem; color: color-mix(in srgb, var(--body) 50%, transparent); }
 
 @media (min-width: 48rem) {
   .gbk-hero { padding-top: 1.5rem; }
@@ -209,4 +209,7 @@ h2.gbk-board { font-size: 1.375rem; }
   .gbk-bus-both .gbk-seat { --w: calc(50% - 0.3125rem); }
   .gbk-bus:not(.gbk-bus-both) > .gbk-fares { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.5rem; }
 }
+
+/* Les couleurs libres : chaque surface porte le texte qui se lit dessus. */
+.gbk-bus { color: var(--ink); }
 `;

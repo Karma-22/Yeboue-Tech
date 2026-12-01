@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { placeOrder } from "@/app/[slug]/actions";
 import { LogoMark } from "@/components/brand/logo";
-import { site } from "@/config/site";
+import { pagePath, site } from "@/config/site";
 import type { PublicPage } from "@/lib/db/public";
 import type { Table } from "@/lib/db/types";
+import { tableRef } from "@/lib/orders/table-code";
 import { publicView } from "@/lib/public/view";
+import { parseTheme } from "@/lib/theme/schema";
 import { toTemplateData } from "@/templates/data";
 import { TemplatePage } from "@/templates/page";
 import type { Ordering } from "./menu-shell";
@@ -46,10 +47,10 @@ export function EstablishmentView({ page, table, lang }: EstablishmentViewProps)
   if (!view.online) return <Unavailable name={establishment.name} />;
 
   const english = lang === "en" && establishment.english;
-  const path = table ? `/${establishment.slug}/t/${table.number}` : `/${establishment.slug}`;
+  const path = pagePath(establishment.slug, table);
   const ordering: Ordering =
-    view.ordering === "table"
-      ? { mode: "table", slug: establishment.slug, query: english ? "?lang=en" : "" }
+    table && view.ordering === "table"
+      ? { mode: "table", slug: establishment.slug, tableRef: tableRef(table), query: english ? "?lang=en" : "" }
       : view.ordering === "whatsapp"
         ? { mode: "whatsapp", slug: establishment.slug, whatsapp: establishment.whatsapp }
         : { mode: "none" };
@@ -58,12 +59,14 @@ export function EstablishmentView({ page, table, lang }: EstablishmentViewProps)
     <>
       <ScanBeacon slug={establishment.slug} />
       <TemplatePage
+        // Le panier est celui d'une table : en changer, c'est repartir de zéro.
+        key={table?.id ?? "carte"}
         template={establishment.template}
         accent={establishment.accentColor}
+        theme={parseTheme(establishment.theme)}
         data={toTemplateData(page, { lang: english ? "en" : "fr", table, path })}
         ordering={ordering}
         shellLabels={SHELL_LABELS[english ? "en" : "fr"]}
-        placeOrder={table && view.ordering === "table" ? placeOrder.bind(null, establishment.slug, table.number) : undefined}
       />
     </>
   );

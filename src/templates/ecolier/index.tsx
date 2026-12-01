@@ -3,6 +3,7 @@ import { ItemTrigger, QuickAdd } from "@/components/public/menu-shell";
 import { cn } from "@/lib/utils/cn";
 import { formatPhone } from "@/lib/utils/phone";
 import { TemplateStyle } from "../kit/style";
+import { fit } from "../kit/text";
 import { ContactLinks, LanguageLink, navOf, Photo, placeOf, PoweredBy, priceOf, sectionId } from "../parts";
 import type { Template } from "../types";
 import { EcolierMotion } from "./motion";
@@ -36,7 +37,7 @@ export const Ecolier: Template = ({ data }) => (
         </div>
         <div className="ecl-label">
           <p className="ecl-kind">{[data.typeLabel, data.district].filter(Boolean).join(" · ")}</p>
-          <h1 className="ecl-name">{data.name}</h1>
+          <h1 className="ecl-name" style={fit(data.name)}>{data.name}</h1>
           {data.description && <p className="ecl-intro">{data.description}</p>}
         </div>
         {data.coverUrl && (

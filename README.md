@@ -29,7 +29,7 @@ Pour simplement **regarder le site ou le faire essayer**, lancer plutôt `npm ru
 
 | | |
 |---|---|
-| Le restaurant « Le Palmier » | http://localhost:3000/le-palmier — et, depuis une table, http://localhost:3000/le-palmier/t/3 |
+| Le restaurant « Le Palmier » | http://localhost:3000/le-palmier — et, depuis une table, l'adresse affichée par `npm run demo` (elle contient le code secret de la table), ou un numéro dans **Tables et QR Codes** |
 | Le compte du gérant | `gerant@demo.test` |
 | Le compte administrateur | `admin@demo.test` |
 | Le mot de passe des deux | `demo-1234` |
@@ -72,7 +72,7 @@ Les émulateurs ont besoin de Java. S'il n'est pas installé sur la machine, le 
 |---|---|
 | `src/app` | Les pages : `(marketing)` et `en` (site vitrine), `(auth)` (comptes), `app` (tableau de bord), `admin`, `[slug]` (pages des établissements), `apercu` (modèles) |
 | `src/app/globals.css` | La charte d'interface : couleurs, rayons, ombres, styles de texte, animations |
-| `src/templates` | Les dix modèles de page, un fichier chacun, et les établissements d'exemple |
+| `src/templates` | Les vingt modèles de page, un dossier chacun, et les établissements d'exemple |
 | `src/components/ui` | Les composants de base : bouton, champ, étiquette, fenêtre… |
 | `src/components/public` | Ce que tous les modèles partagent : panier, fiche d'un article, suivi de commande |
 | `src/components/dashboard`, `admin`, `marketing` | Les éléments propres à chaque espace |

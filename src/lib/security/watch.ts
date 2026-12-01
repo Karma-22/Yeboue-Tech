@@ -26,6 +26,8 @@ export const WATCHED: Record<string, Tolerance> = {
   items: "parfois",
   zones: "parfois",
   tables: "parfois",
+  // Les vieux paniers jamais envoyés s'effacent au fil des jours.
+  tabs: "parfois",
   members: "parfois",
 };
 
@@ -43,6 +45,7 @@ export const LABELS: Record<string, string> = {
   items: "plats et articles",
   zones: "salles",
   tables: "tables",
+  tabs: "additions",
   members: "membres d'équipe",
 };
 

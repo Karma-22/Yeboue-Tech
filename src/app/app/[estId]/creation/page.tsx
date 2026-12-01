@@ -9,6 +9,7 @@ import { Steps } from "@/components/dashboard/steps";
 import { Button } from "@/components/ui/button";
 import { TRIAL } from "@/config/plans";
 import { requireAccess } from "@/lib/auth/session";
+import { parseTheme } from "@/lib/theme/schema";
 import { getMenu } from "@/lib/db/menu";
 import { cn } from "@/lib/utils/cn";
 
@@ -51,6 +52,7 @@ export default async function CreationPage({ params }: PageProps<"/app/[estId]/c
               type={establishment.type}
               template={establishment.template}
               accentColor={establishment.accentColor}
+              theme={parseTheme(establishment.theme)}
               logoUrl={establishment.logoUrl}
               coverUrl={establishment.coverUrl}
               submitLabel="Continuer"
@@ -86,8 +88,9 @@ export default async function CreationPage({ params }: PageProps<"/app/[estId]/c
           <>
             <h1 className="type-display-3 mt-8">Choisissez votre offre.</h1>
             <p className="mt-2 mb-9 text-fg-muted">
-              Vous l&apos;essayez {TRIAL.days} jours sans rien payer, et vous pouvez en changer pendant l&apos;essai. Dès
-              que vous validez, votre page est en ligne et votre QR Code est prêt.
+              Pendant {TRIAL.days} jours, tout est ouvert et vous ne payez rien, quelle que soit l&apos;offre. Dites-nous
+              seulement laquelle vous garderiez ensuite : vous pourrez changer d&apos;avis. Dès que vous validez, votre
+              page est en ligne et votre QR Code est prêt.
             </p>
             <PlanStepForm establishmentId={estId} whatsapp={establishment.whatsapp} />
           </>

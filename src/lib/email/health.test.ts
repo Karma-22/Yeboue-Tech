@@ -71,6 +71,17 @@ describe("l'état des e-mails", () => {
     expect(await inspectEmail()).toBe("expediteur-non-verifie");
   });
 
+  it("ne prend pas une clé restreinte pour une clé fausse ou un compte fermé", async () => {
+    // Brevo ne dit pas avec quel numéro il refuse : on essaie les deux plausibles.
+    for (const status of [401, 403]) {
+      const denied: Reply = [status, { code: "permission_denied", message: 'Access denied for resource "account". The API key does not include the required permission.' }];
+      fakeBrevo({ account: denied });
+      expect(await inspectEmail()).toBe("non-controlable");
+      fakeBrevo({ senders: denied });
+      expect(await inspectEmail()).toBe("pret-expediteur-non-controle");
+    }
+  });
+
   it("ne plante pas quand Brevo ne répond pas", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("fetch failed"))));
     expect(await inspectEmail()).toBe("brevo-injoignable");

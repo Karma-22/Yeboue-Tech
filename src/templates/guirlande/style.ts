@@ -14,17 +14,17 @@ export const FONTS: FontFile[] = [{ family: "Amatic SC", file: "amatic-sc-700.wo
  */
 export const STYLE = css`
 .gld {
-  --board: #1b2132;
-  --cream: #fff5e0;
-  --warm: #ffd9a0;
-  --off: #54483a;
-  --wire: #4a5064;
+  --board: var(--card);
+  --cream: var(--card-ink);
+  --warm: var(--second);
+  --off: color-mix(in srgb, var(--second) 30%, var(--page));
+  --wire: color-mix(in srgb, var(--page-ink) 30%, var(--page));
   position: relative;
   min-height: 100dvh;
   padding-bottom: 7rem;
   overflow-x: clip;
-  background: radial-gradient(90% 26rem at 50% 0, rgb(255 190 110 / 0.2), transparent 70%), linear-gradient(#0f1422, #141a2c 60%, #0f1422);
-  color: var(--cream);
+  background: radial-gradient(90% 26rem at 50% 0, color-mix(in srgb, var(--warm) 20%, transparent), transparent 70%), var(--page-fill);
+  color: var(--page-ink);
   font-family: var(--font-hanken), system-ui, sans-serif;
 }
 
@@ -61,7 +61,7 @@ export const STYLE = css`
 
 /* Les lucioles */
 .gld-flies { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.gld-flies i { position: absolute; width: 0.3rem; height: 0.3rem; border-radius: 50%; background: var(--warm); box-shadow: 0 0 0.6rem 0.15rem rgb(255 217 160 / 0.6); opacity: 0; animation: gld-fly 9s ease-in-out infinite; }
+.gld-flies i { position: absolute; width: 0.3rem; height: 0.3rem; border-radius: 50%; background: var(--warm); box-shadow: 0 0 0.6rem 0.15rem color-mix(in srgb, var(--warm) 60%, transparent); opacity: 0; animation: gld-fly 9s ease-in-out infinite; }
 .gld-flies i:nth-child(1) { left: 12%; top: 26rem; }
 .gld-flies i:nth-child(2) { left: 86%; top: 40rem; animation-delay: -3s; animation-duration: 11s; }
 .gld-flies i:nth-child(3) { left: 46%; top: 62rem; animation-delay: -6s; }
@@ -79,32 +79,32 @@ export const STYLE = css`
 .gld-hero .gld-string { margin: 0 -1rem; }
 .gld-hero .gld-bulb i { animation: gld-sway 3.4s ease-in-out calc(var(--i) * -0.37s) infinite alternate, gld-on 0.7s linear calc(0.2s + var(--i) * 0.09s) backwards; }
 .gld-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: -0.5rem 0 1.5rem; }
-.gld-logo { width: 3rem; height: 3rem; border-radius: 50%; box-shadow: 0 0 0 0.13rem rgb(255 217 160 / 0.55), 0 0 1rem rgb(255 190 110 / 0.35); }
+.gld-logo { width: 3rem; height: 3rem; border-radius: 50%; box-shadow: 0 0 0 0.13rem color-mix(in srgb, var(--warm) 55%, transparent), 0 0 1rem color-mix(in srgb, var(--warm) 35%, transparent); }
 .gld-chips { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
-.gld-chip { display: inline-flex; align-items: center; height: 2.25rem; padding: 0 0.85rem; border: 1px solid rgb(255 245 224 / 0.3); border-radius: 999px; background: rgb(15 20 34 / 0.7); font-weight: 600; font-size: 0.875rem; }
-.gld-kind { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.26em; text-transform: uppercase; color: var(--warm); animation: gld-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s backwards; }
+.gld-chip { display: inline-flex; align-items: center; height: 2.25rem; padding: 0 0.85rem; border: 1px solid color-mix(in srgb, var(--cream) 30%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--page) 70%, transparent); font-weight: 600; font-size: 0.875rem; }
+.gld-kind { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.26em; text-transform: var(--title-case, uppercase); color: var(--warm); animation: gld-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s backwards; }
 .gld-name {
   margin-top: 0.4rem;
-  font: 700 clamp(4.5rem, 24vw, 9.5rem)/0.86 "Amatic SC", var(--font-hanken), sans-serif;
-  letter-spacing: 0.02em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere;
+  font: 700 clamp(2.4rem, min(24vw, calc(88vw / (var(--longest, 1) * var(--title-em-caps, 0.326)))), 9.5rem)/0.86 var(--title-font, "Amatic SC"), var(--font-hanken), sans-serif;
+  letter-spacing: 0.02em; text-transform: var(--title-case, uppercase); text-wrap: balance; overflow-wrap: anywhere;
   text-shadow: 0 0 1.4rem color-mix(in srgb, var(--brand) 75%, transparent), 0 0 0.3rem color-mix(in srgb, var(--warm) 60%, transparent);
   animation: gld-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s backwards;
 }
-.gld-intro { max-width: 30rem; margin: 0.9rem auto 0; line-height: 1.45; color: rgb(255 245 224 / 0.78); animation: gld-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s backwards; }
+.gld-intro { max-width: 30rem; margin: 0.9rem auto 0; line-height: 1.45; color: color-mix(in srgb, var(--cream) 78%, transparent); animation: gld-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s backwards; }
 @keyframes gld-rise { from { opacity: 0; transform: translateY(1.25rem); } }
 .gld-cover {
   display: block; width: 100%; max-width: 34rem; aspect-ratio: 16 / 10; margin: 1.5rem auto 0; border-radius: 1.25rem;
-  box-shadow: 0 0 0 0.14rem rgb(255 217 160 / 0.5), 0 0 2.75rem rgb(255 190 110 / 0.3);
+  box-shadow: 0 0 0 0.14rem color-mix(in srgb, var(--warm) 50%, transparent), 0 0 2.75rem color-mix(in srgb, var(--warm) 30%, transparent);
   animation: gld-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.6s backwards;
 }
 
 /* Les catégories */
-.gld-bar { position: sticky; top: 0; z-index: 20; margin-top: 1.75rem; border-block: 1px solid rgb(255 245 224 / 0.12); background: rgb(15 20 34 / 0.92); backdrop-filter: blur(8px); }
+.gld-bar { position: sticky; top: 0; z-index: 20; margin-top: 1.75rem; border-block: 1px solid color-mix(in srgb, var(--cream) 12%, transparent); background: color-mix(in srgb, var(--page) 92%, transparent); backdrop-filter: blur(8px); }
 .gld-nav { gap: 0.25rem; padding: 0 0.6rem; }
-.gld-nav-link { position: relative; display: flex; align-items: center; height: 3.25rem; padding: 0 0.8rem; font: 700 1.7rem/1 "Amatic SC", var(--font-hanken), sans-serif; letter-spacing: 0.05em; text-transform: uppercase; color: rgb(255 245 224 / 0.6); -webkit-text-stroke: 0.025em currentColor; }
+.gld-nav-link { position: relative; display: flex; align-items: center; height: 3.25rem; padding: 0 0.8rem; font: 700 1.7rem/1 var(--title-font, "Amatic SC"), var(--font-hanken), sans-serif; letter-spacing: 0.05em; text-transform: var(--title-case, uppercase); color: color-mix(in srgb, var(--cream) 60%, transparent); -webkit-text-stroke: 0.025em currentColor; }
 .gld-nav-on { color: var(--cream); text-shadow: 0 0 0.9rem var(--brand); }
 /* La catégorie affichée a son ampoule allumée */
-.gld-nav-on::after { content: ""; position: absolute; left: 50%; bottom: 0.3rem; width: 0.4rem; height: 0.4rem; margin-left: -0.2rem; border-radius: 50%; background: var(--warm); box-shadow: 0 0 0.6rem 0.15rem rgb(255 217 160 / 0.7); }
+.gld-nav-on::after { content: ""; position: absolute; left: 50%; bottom: 0.3rem; width: 0.4rem; height: 0.4rem; margin-left: -0.2rem; border-radius: 50%; background: var(--warm); box-shadow: 0 0 0.6rem 0.15rem color-mix(in srgb, var(--warm) 70%, transparent); }
 
 /* Un étal par catégorie. D'un étal à l'autre, la toile et l'ordre des lampes changent. */
 .gld-main { display: grid; gap: 0 1.5rem; max-width: 64rem; margin: 0 auto; padding: 0 0.9rem; }
@@ -132,7 +132,7 @@ export const STYLE = css`
 .gld-lamps .gld-bulb:nth-child(3) { --glow: var(--l2); --drop: 0.3rem; }
 .gld-board {
   position: relative; margin-top: -1.3rem; padding: 4.1rem 1rem 0.5rem;
-  border: 1px solid rgb(255 245 224 / 0.09); border-radius: 0.5rem 0.5rem 1.1rem 1.1rem; background: var(--board);
+  border: 1px solid color-mix(in srgb, var(--cream) 9%, transparent); border-radius: 0.5rem 0.5rem 1.1rem 1.1rem; background: var(--board);
 }
 /* La lumière des trois lampes sur la planche, chacune de sa couleur */
 .gld-board::before {
@@ -144,33 +144,33 @@ export const STYLE = css`
 }
 /* Tant que l'étal n'est pas éclairé, sa carte reste lisible, dans la pénombre */
 .gld-sign, .gld-rows { position: relative; opacity: calc(0.4 + 0.6 * var(--lit, 1)); }
-.gld-sign { font: 700 2.9rem/0.95 "Amatic SC", var(--font-hanken), sans-serif; letter-spacing: 0.04em; text-transform: uppercase; text-align: center; text-wrap: balance; text-shadow: 0 0 0.9rem color-mix(in srgb, var(--brand) 75%, transparent); }
+.gld-sign { font: 700 2.9rem/0.95 var(--title-font, "Amatic SC"), var(--font-hanken), sans-serif; letter-spacing: 0.04em; text-transform: var(--title-case, uppercase); text-align: center; text-wrap: balance; text-shadow: 0 0 0.9rem color-mix(in srgb, var(--brand) 75%, transparent); }
 .gld-rows { margin-top: 0.5rem; }
-.gld-rows li { position: relative; border-top: 1px dashed rgb(255 245 224 / 0.16); }
+.gld-rows li { position: relative; border-top: 1px dashed color-mix(in srgb, var(--cream) 16%, transparent); }
 .gld-rows li:first-child { border-top: 0; }
 .gld-go { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 0.85rem; width: 100%; min-height: 6rem; padding: 0.85rem 0; }
 .gld-go[data-soldout] { opacity: 0.5; }
 /* Une photo : un lampion */
-.gld-pic { width: 4.2rem; height: 4.2rem; border-radius: 50%; box-shadow: 0 0 0 0.13rem rgb(255 217 160 / 0.55), 0 0 1.1rem rgb(255 190 110 / 0.35); }
+.gld-pic { width: 4.2rem; height: 4.2rem; border-radius: 50%; box-shadow: 0 0 0 0.13rem color-mix(in srgb, var(--warm) 55%, transparent), 0 0 1.1rem color-mix(in srgb, var(--warm) 35%, transparent); }
 /* Sans photo : une petite flamme */
-.gld-dot { width: 4.2rem; height: 4.2rem; border-radius: 50%; background: radial-gradient(circle, #fff3d6 0 6%, rgb(255 200 120 / 0.55) 8% 20%, rgb(255 190 110 / 0.16) 40%, transparent 68%); }
+.gld-dot { width: 4.2rem; height: 4.2rem; border-radius: 50%; background: radial-gradient(circle, #fff3d6 0 6%, color-mix(in srgb, var(--warm) 55%, transparent) 8% 20%, color-mix(in srgb, var(--warm) 16%, transparent) 40%, transparent 68%); }
 .gld-text { min-width: 0; }
 .gld-item { display: block; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-.gld-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.15rem; font-size: 0.8125rem; line-height: 1.35; color: rgb(255 245 224 / 0.66); }
+.gld-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.15rem; font-size: 0.8125rem; line-height: 1.35; color: color-mix(in srgb, var(--cream) 66%, transparent); }
 /* Les lettres de cette écriture sont fines : un filet les épaissit là où elles sont petites */
-.gld-price { align-self: start; min-width: 2.6rem; text-align: right; font: 700 2rem/1 "Amatic SC", var(--font-hanken), sans-serif; letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand-text-dark); white-space: nowrap; font-variant-numeric: tabular-nums; -webkit-text-stroke: 0.03em currentColor; }
+.gld-price { align-self: start; min-width: 2.6rem; text-align: right; font: 700 2rem/1 var(--title-font, "Amatic SC"), var(--font-hanken), sans-serif; letter-spacing: 0.04em; text-transform: var(--title-case, uppercase); color: var(--brand-text-dark); white-space: nowrap; font-variant-numeric: tabular-nums; -webkit-text-stroke: 0.03em currentColor; }
 /* Le liseré garde le bouton visible quand la couleur du lieu est aussi sombre que la nuit */
-.gld .gld-add { position: absolute; right: 0; bottom: 0.75rem; box-shadow: 0 0 0 1px rgb(255 245 224 / 0.3); }
+.gld .gld-add { position: absolute; right: 0; bottom: 0.75rem; box-shadow: 0 0 0 1px color-mix(in srgb, var(--cream) 30%, transparent); }
 
 /* Le bas : une seconde guirlande, d'un bord à l'autre */
 .gld-foot { margin-top: 3.5rem; text-align: center; }
 .gld-foot .gld-string { --sag: 2.6rem; }
 .gld-foot-in { max-width: 34rem; margin: 0 auto; padding: 0 1rem; }
-.gld-thanks { font: 700 3.2rem/1 "Amatic SC", var(--font-hanken), sans-serif; letter-spacing: 0.03em; text-transform: uppercase; text-shadow: 0 0 1rem color-mix(in srgb, var(--brand) 70%, transparent); }
-.gld-where { margin-top: 0.75rem; font-size: 0.9375rem; line-height: 1.5; color: rgb(255 245 224 / 0.72); }
+.gld-thanks { font: 700 3.2rem/1 var(--title-font, "Amatic SC"), var(--font-hanken), sans-serif; letter-spacing: 0.03em; text-transform: var(--title-case, uppercase); text-shadow: 0 0 1rem color-mix(in srgb, var(--brand) 70%, transparent); }
+.gld-where { margin-top: 0.75rem; font-size: 0.9375rem; line-height: 1.5; color: color-mix(in srgb, var(--cream) 72%, transparent); }
 .gld-contact { justify-content: center; margin-top: 1.1rem; }
-.gld-contact a { height: 2.75rem; padding: 0 1.1rem; border: 1px solid rgb(255 217 160 / 0.5); border-radius: 999px; font-weight: 600; font-size: 0.875rem; }
-.gld-by { margin-top: 1.4rem; color: rgb(255 245 224 / 0.5); }
+.gld-contact a { height: 2.75rem; padding: 0 1.1rem; border: 1px solid color-mix(in srgb, var(--warm) 50%, transparent); border-radius: 999px; font-weight: 600; font-size: 0.875rem; }
+.gld-by { margin-top: 1.4rem; color: color-mix(in srgb, var(--cream) 50%, transparent); }
 
 /* Sur un téléphone, une ampoule sur deux suffit */
 @media (max-width: 51.99rem) {

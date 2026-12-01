@@ -5,6 +5,7 @@ import { EXPIRY, TRIAL } from "@/config/plans";
 import { can } from "@/lib/auth/permissions";
 import {
   canEdit,
+  currentPlan,
   daysLeft,
   extendPeriod,
   hasFeature,
@@ -12,7 +13,7 @@ import {
   startTrial,
   subscriptionState,
 } from "@/lib/billing/subscription";
-import { buildOrderLines, canTransition, isOpen } from "@/lib/orders/rules";
+import { buildOrderLines, canNudge, canTransition, isOpen, MAX_NUDGES, NUDGE_AFTER_MS } from "@/lib/orders/rules";
 import { qrSvg } from "@/lib/qr/svg";
 import { accentTheme, contrast, isHexColor } from "@/lib/utils/color";
 import { slugCandidates, slugify, slugProblem } from "@/lib/utils/slug";
@@ -70,9 +71,20 @@ describe("état de l'abonnement", () => {
     expect(canEdit(subscriptionState(trial, limited))).toBe(false);
   });
 
-  it("n'ouvre la commande qu'à l'offre qui la contient", () => {
-    expect(hasFeature(trial, "dineInOrders", NOW)).toBe(true);
-    expect(hasFeature(startTrial("menu", NOW), "dineInOrders", NOW)).toBe(false);
+  it("ouvre tout pendant l'essai, quelle que soit l'offre choisie, et dans les jours de grâce qui suivent", () => {
+    const menu = startTrial("menu", NOW);
+    expect(currentPlan(menu)).toBe(TRIAL.plan);
+    expect(hasFeature(menu, "dineInOrders", NOW)).toBe(true);
+    expect(hasFeature(menu, "dineInOrders", NOW + (TRIAL.days + 1) * DAY)).toBe(true);
+    expect(hasFeature(menu, "dineInOrders", NOW + (TRIAL.days + EXPIRY.graceDays) * DAY)).toBe(false);
+  });
+
+  it("une fois payée, l'offre choisie décide", () => {
+    const menu = extendPeriod(startTrial("menu", NOW), "menu", 1, NOW);
+    expect(currentPlan(menu)).toBe("menu");
+    expect(hasFeature(menu, "dineInOrders", NOW + DAY)).toBe(false);
+    const orders = extendPeriod(startTrial("menu", NOW), "menu_orders", 1, NOW);
+    expect(hasFeature(orders, "dineInOrders", NOW + DAY)).toBe(true);
   });
 
   it("compte les jours restants", () => {
@@ -110,6 +122,26 @@ describe("cycle d'une commande", () => {
     expect(canTransition("new", "served")).toBe(false);
     expect(canTransition("served", "new")).toBe(false);
     expect(canTransition("rejected", "accepted")).toBe(false);
+  });
+
+  it("laisse le client annuler, et seulement tant que personne n'a accepté", () => {
+    expect(canTransition("new", "cancelled", "guest")).toBe(true);
+    expect(canTransition("accepted", "cancelled", "guest")).toBe(false);
+    expect(canTransition("new", "accepted", "guest")).toBe(false);
+    expect(canTransition("new", "rejected", "guest")).toBe(false);
+    // Le personnel, lui, refuse une nouvelle commande : il n'annule que ce qu'il a accepté.
+    expect(canTransition("new", "cancelled")).toBe(false);
+    expect(canTransition("accepted", "cancelled")).toBe(true);
+  });
+
+  it("laisse le client relancer au bout de deux minutes, et trois fois au plus", () => {
+    const order = { status: "new" as const, createdAt: NOW };
+    expect(canNudge(order, NOW + 30_000)).toBe(false);
+    expect(canNudge(order, NOW + NUDGE_AFTER_MS)).toBe(true);
+    expect(canNudge({ ...order, nudgedAt: NOW + NUDGE_AFTER_MS, nudges: 1 }, NOW + NUDGE_AFTER_MS + 60_000)).toBe(false);
+    expect(canNudge({ ...order, nudgedAt: NOW + NUDGE_AFTER_MS, nudges: 1 }, NOW + 2 * NUDGE_AFTER_MS)).toBe(true);
+    expect(canNudge({ ...order, nudges: MAX_NUDGES }, NOW + 60 * 60_000)).toBe(false);
+    expect(canNudge({ ...order, status: "accepted" }, NOW + 60 * 60_000)).toBe(false);
   });
 
   it("sait quand il ne reste plus rien à faire", () => {

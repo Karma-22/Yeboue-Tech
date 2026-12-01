@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Printer } from "lucide-react";
-import { removeZone } from "@/app/app/[estId]/actions";
+import { protectFloor, removeZone, renewTable } from "@/app/app/[estId]/actions";
 import { ActionButton } from "@/components/dashboard/controls";
 import { ZoneForm } from "@/components/dashboard/forms";
 import { PageHeader, Section } from "@/components/dashboard/page-header";
 import { QrDownloads, QrImage } from "@/components/dashboard/qr-card";
 import { buttonStyles } from "@/components/ui/button";
 import { PLANS } from "@/config/plans";
-import { isLocalSite, publicUrl } from "@/config/site";
+import { isLocalSite, pagePath, publicUrl } from "@/config/site";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState } from "@/lib/billing/panel";
 import { getFloor } from "@/lib/db/tables";
@@ -22,6 +22,7 @@ export default async function TablesPage({ params }: PageProps<"/app/[estId]/tab
   const floor = await getFloor(estId);
   const unit = establishment.type === "hotel" ? "chambre" : establishment.type === "residence" ? "appartement" : "table";
   const url = publicUrl(establishment.slug);
+  const bare = floor.tables.filter((table) => !table.code).length;
 
   return (
     <>
@@ -74,6 +75,15 @@ export default async function TablesPage({ params }: PageProps<"/app/[estId]/tab
               </Section>
             )}
 
+            {bare > 0 && (
+              <Section
+                title="Des QR Codes à protéger"
+                description={`${bare} ${unit}${bare > 1 ? "s ont été créées" : " a été créée"} avant les codes secrets : on ne peut pas y commander. Un geste leur en donne un ; il faudra réimprimer leurs QR Codes.`}
+              >
+                <ActionButton action={protectFloor.bind(null, estId)}>Protéger mes {unit}s</ActionButton>
+              </Section>
+            )}
+
             {floor.zones.map((zone) => {
               const inside = floor.tables.filter((table) => table.zoneId === zone.id);
               return (
@@ -87,7 +97,7 @@ export default async function TablesPage({ params }: PageProps<"/app/[estId]/tab
                     {inside.map((table) => (
                       <li key={table.id}>
                         <a
-                          href={`/${establishment.slug}/t/${table.number}`}
+                          href={pagePath(establishment.slug, table)}
                           target="_blank"
                           rel="noopener"
                           title={`Ouvrir la page de : ${table.label}`}
@@ -98,6 +108,31 @@ export default async function TablesPage({ params }: PageProps<"/app/[estId]/tab
                       </li>
                     ))}
                   </ul>
+                  {panel.editable && inside.some((table) => table.code) && (
+                    // Un QR Code photographié, partagé, ou collé ailleurs : on change son code, et l'ancien ne marche plus.
+                    <details className="mt-5">
+                      <summary className="cursor-pointer text-sm font-semibold">Changer le code d&apos;un QR</summary>
+                      <p className="mt-2 text-sm text-fg-muted">
+                        Si quelqu&apos;un commande de loin avec un QR photographié, changez son code : l&apos;ancien QR ne marchera plus.
+                      </p>
+                      <ul className="mt-3 flex flex-wrap gap-2">
+                        {inside
+                          .filter((table) => table.code)
+                          .map((table) => (
+                            <li key={table.id}>
+                              <ActionButton
+                                variant="outline"
+                                size="sm"
+                                action={renewTable.bind(null, estId, table.id)}
+                                confirm={`Changer le code de « ${table.label} » ? Son QR Code imprimé cessera de marcher : il faudra le réimprimer.`}
+                              >
+                                {table.number}
+                              </ActionButton>
+                            </li>
+                          ))}
+                      </ul>
+                    </details>
+                  )}
                   {panel.editable && (
                     <div className="mt-5">
                       <ActionButton

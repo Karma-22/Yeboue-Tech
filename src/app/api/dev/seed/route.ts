@@ -1,15 +1,19 @@
+import { randomUUID } from "node:crypto";
 import { revalidateTag } from "next/cache";
+import { pagePath } from "@/config/site";
 import { startTrial } from "@/lib/billing/subscription";
 import { pageTag } from "@/lib/db/core";
 import { writeDemoStats } from "@/lib/db/demo";
 import { createEstablishment, getEstablishmentBySlug, updateEstablishment } from "@/lib/db/establishments";
 import { seedMenu } from "@/lib/db/menu";
-import { createOrder, setOrderStatus } from "@/lib/db/orders";
+import { setOrderStatus } from "@/lib/db/orders";
 import { createZone, getFloor } from "@/lib/db/tables";
-import type { UserProfile } from "@/lib/db/types";
+import { joinTab, sendTab, staffOrder, type Seat } from "@/lib/db/tabs";
+import type { Table, UserProfile } from "@/lib/db/types";
 import { createUser, getUser } from "@/lib/db/users";
 import { adminAuth } from "@/lib/firebase/admin";
 import { isDemoProject } from "@/lib/firebase/emulators";
+import { ME, SHARED, type TabChange } from "@/lib/orders/tab";
 import { sampleData, SAMPLES } from "@/templates/sample";
 
 /*
@@ -79,28 +83,36 @@ export async function POST() {
   // Des chiffres inventés, pour que les graphiques aient quelque chose à montrer.
   await writeDemoStats(establishment.id, [12, 18, 9, 22, 31, 40, 28, 15, 19, 24, 35, 47, 52, 30]);
 
-  // Deux commandes en cours, pour voir l'écran de commandes vivre.
+  // Trois tables en cours, pour voir l'écran de commandes vivre.
   const { tables } = await getFloor(establishment.id);
   const [first, second] = data.categories[1].items;
-  const line = (item: typeof first, quantity: number) => ({ itemId: item.id, name: item.name, price: item.price ?? 0, quantity });
-  const accepted = await createOrder({
-    establishmentId: establishment.id,
-    tableId: tables[4].id,
-    tableLabel: tables[4].label,
-    lines: [line(second, 2)],
-    total: (second.price ?? 0) * 2,
-    note: "",
-  });
+  const seat = (table: Table): Seat => ({ establishmentId: establishment.id, tableId: table.id, tableLabel: table.label });
+  /** Une table qui envoie son panier, depuis un seul téléphone. */
+  const sit = async (table: Table, changes: TabChange[]) => {
+    const device = `demo-${randomUUID()}`;
+    const joined = await joinTab(seat(table), device);
+    if (joined.kind !== "in") throw new Error("La table de démonstration est déjà prise.");
+    const sent = await sendTab(seat(table), joined.tab.id, device, 1, randomUUID(), changes, [first, second]);
+    if (!sent.ok) throw new Error(`La commande de démonstration est refusée : ${sent.problem}`);
+    return sent;
+  };
+  const { order: accepted } = await sit(tables[4], [
+    { kind: "name", who: ME, name: "Koffi" },
+    { kind: "friend", who: "awa222", name: "Awa" },
+    { kind: "line", who: ME, itemId: first.id, quantity: 1 },
+    { kind: "line", who: "awa222", itemId: first.id, quantity: 1 },
+    { kind: "line", who: SHARED, itemId: second.id, quantity: 1 },
+  ]);
   await setOrderStatus(establishment.id, accepted.id, "accepted");
-  await createOrder({
-    establishmentId: establishment.id,
-    tableId: tables[2].id,
-    tableLabel: tables[2].label,
-    lines: [line(first, 1), line(second, 1)],
-    total: (first.price ?? 0) + (second.price ?? 0),
-    note: "Sans piment, s'il vous plaît.",
-  });
+  await sit(tables[2], [
+    { kind: "line", who: ME, itemId: first.id, quantity: 1 },
+    { kind: "line", who: ME, itemId: second.id, quantity: 1 },
+    { kind: "note", text: "Sans piment, s'il vous plaît." },
+  ]);
+  const spoken = { lines: [{ itemId: second.id, name: second.name, price: second.price ?? 0, quantity: 2 }], total: (second.price ?? 0) * 2 };
+  const taken = await staffOrder(seat(tables[8]), null, randomUUID(), spoken);
+  if (taken) for (const status of ["ready", "served"] as const) await setOrderStatus(establishment.id, taken.order.id, status);
 
   revalidateTag(pageTag(SLUG), { expire: 0 });
-  return Response.json({ message: "Établissement de démonstration créé.", page: `/${SLUG}`, table: `/${SLUG}/t/3`, ...accounts });
+  return Response.json({ message: "Établissement de démonstration créé.", page: `/${SLUG}`, table: pagePath(SLUG, tables[2]), ...accounts });
 }

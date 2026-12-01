@@ -52,6 +52,11 @@ export async function assertWritable(): Promise<void> {
   if (lockCache.locked) throw new LockedError();
 }
 
+/** Un identifiant venu d'une adresse ou d'un téléphone peut être n'importe quoi : celui-ci peut-il désigner un document ? */
+export function isDocId(id: string): boolean {
+  return /^[\w-]{1,64}$/.test(id);
+}
+
 /** Un document Firestore, avec son identifiant. `null` s'il n'existe pas. */
 export function one<T>(snapshot: DocumentSnapshot): (T & { id: string }) | null {
   if (!snapshot.exists) return null;

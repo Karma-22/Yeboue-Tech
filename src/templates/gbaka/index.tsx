@@ -3,7 +3,7 @@ import { ItemTrigger, QuickAdd } from "@/components/public/menu-shell";
 import { cn } from "@/lib/utils/cn";
 import { formatPhone } from "@/lib/utils/phone";
 import { TemplateStyle } from "../kit/style";
-import { byPhoto, firstPhotos, two } from "../kit/text";
+import { byPhoto, firstPhotos, fit, two } from "../kit/text";
 import { ContactLinks, LanguageLink, navOf, Photo, placeOf, PoweredBy, priceOf, sectionId } from "../parts";
 import type { Template } from "../types";
 import { GbakaMotion } from "./motion";
@@ -63,7 +63,7 @@ export const Gbaka: Template = ({ data }) => {
             </div>
           )}
           <span aria-hidden="true" className="gbk-stripe" />
-          <h1 className="gbk-name">{data.name}</h1>
+          <h1 className="gbk-name" style={fit(data.name)}>{data.name}</h1>
           <span aria-hidden="true" className="gbk-stripe gbk-stripe-thin" />
           <div className="gbk-slogan">
             <div className="gbk-slogan-track">

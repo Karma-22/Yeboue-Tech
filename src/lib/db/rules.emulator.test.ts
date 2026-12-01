@@ -4,7 +4,8 @@ import { adminAuth, adminDb } from "@/lib/firebase/admin";
 /*
  * Les règles de sécurité de Firestore (ARCHITECTURE.md §12), essayées comme le
  * ferait un navigateur : par l'interface publique de la base, sans passer par
- * le serveur. Seules les commandes doivent se lire, et rien ne doit s'écrire.
+ * le serveur. Seules les commandes et les additions doivent se lire, et rien ne
+ * doit s'écrire.
  */
 
 const PROJECT = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
@@ -15,6 +16,7 @@ const run = Date.now().toString(36);
 const establishmentId = `rules-${run}`;
 const otherEstablishmentId = `rules-other-${run}`;
 const orderId = `order-${run}`;
+const tabId = `tab-${run}`;
 
 /** Lit ou écrit comme un navigateur : avec le jeton d'un compte, ou sans rien. */
 function asBrowser(path: string, token?: string, init: RequestInit = {}) {
@@ -46,6 +48,7 @@ beforeAll(async () => {
     establishment.set({ name: "Règles", slug: establishmentId }),
     establishment.collection("members").doc(member.uid).set({ role: "waiter" }),
     establishment.collection("orders").doc(orderId).set({ status: "new", total: 1000, createdAt: Date.now() }),
+    establishment.collection("tabs").doc(tabId).set({ status: "open", total: 1000 }),
     establishment.collection("items").doc("item").set({ name: "Riz", price: 1000 }),
     db.collection("establishments").doc(otherEstablishmentId).set({ name: "Autre" }),
     db.collection("users").doc(member.uid).set({ email: "membre@demo.test" }),
@@ -75,11 +78,22 @@ describe("règles Firestore", () => {
     expect(response.status).toBe(403);
   });
 
+  it("laisse un client suivre son addition, et au seul personnel la liste des additions", async () => {
+    expect((await asBrowser(`establishments/${establishmentId}/tabs/${tabId}`)).status).toBe(200);
+    expect((await asBrowser(`establishments/${establishmentId}/tabs`)).status).toBe(403);
+    expect((await asBrowser(`establishments/${establishmentId}/tabs`, stranger.token)).status).toBe(403);
+    expect((await asBrowser(`establishments/${establishmentId}/tabs`, member.token)).status).toBe(200);
+    expect((await asBrowser(`establishments/${otherEstablishmentId}/tabs`, member.token)).status).toBe(403);
+  });
+
   it("refuse toute écriture, même à un membre", async () => {
     const order = `establishments/${establishmentId}/orders/${orderId}`;
     const body = JSON.stringify({ fields: { status: { stringValue: "served" } } });
     expect((await asBrowser(order, member.token, { method: "PATCH", body })).status).toBe(403);
     expect((await asBrowser(order, undefined, { method: "DELETE" })).status).toBe(403);
+    const tab = `establishments/${establishmentId}/tabs/${tabId}`;
+    expect((await asBrowser(tab, member.token, { method: "PATCH", body })).status).toBe(403);
+    expect((await asBrowser(tab, undefined, { method: "PATCH", body })).status).toBe(403);
     expect(
       (await asBrowser(`establishments/${establishmentId}/orders?documentId=faux`, member.token, { method: "POST", body })).status,
     ).toBe(403);

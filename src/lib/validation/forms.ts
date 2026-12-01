@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ACCENT_PRESETS, TEMPLATE_IDS } from "@/config/templates";
 import { PLAN_IDS } from "@/config/plans";
 import { ESTABLISHMENT_TYPES, ROLES } from "@/lib/db/types";
+import { themeField } from "@/lib/theme/schema";
 import { isHexColor } from "@/lib/utils/color";
 import { normalizePhone } from "@/lib/utils/phone";
 
@@ -113,6 +114,7 @@ export const appearanceSchema = z.object({
     .trim()
     .refine(isHexColor, "Cette couleur n'est pas valide. Exemple : #F2622E.")
     .default(ACCENT_PRESETS[0].value),
+  theme: themeField,
 });
 
 export const informationSchema = z.object({

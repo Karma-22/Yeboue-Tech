@@ -9,13 +9,15 @@ interface ReelProps {
   label: React.ReactNode;
   /** Une image par article. Celle qui est à l'écran reçoit `data-active`. */
   slides: React.ReactNode[];
+  /** Les habits du modèle : un trait de progression et son remplissage, les deux flèches. */
+  classNames: { top: string; mark: string; done: string; arrow: string; previous: string; next: string };
 }
 
 /**
  * Une suite d'images en plein écran qu'on feuillette du pouce, avec en haut un
  * trait par image, comme dans une « story ». Sur ordinateur, deux flèches.
  */
-export function Reel({ label, slides }: ReelProps) {
+export function Reel({ label, slides, classNames }: ReelProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
 
@@ -39,26 +41,20 @@ export function Reel({ label, slides }: ReelProps) {
           <div
             key={position}
             data-active={position === index ? "" : undefined}
-            className="group/slide relative h-full w-full shrink-0 snap-center overflow-hidden"
+            className="relative h-full w-full shrink-0 snap-center overflow-hidden"
           >
             {slide}
           </div>
         ))}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-4 top-3.5 z-10">
+      <div className={cn("pointer-events-none absolute inset-x-0 top-0 z-10", classNames.top)}>
+        {label}
         <div className="flex gap-1">
           {slides.map((_, position) => (
-            <span
-              key={position}
-              className={cn(
-                "h-[3px] flex-1 rounded-full transition-colors duration-300",
-                position <= index ? "bg-white" : "bg-white/30",
-              )}
-            />
+            <span key={position} className={cn(classNames.mark, position <= index && classNames.done)} />
           ))}
         </div>
-        <div className="mt-3">{label}</div>
       </div>
 
       {slides.length > 1 && (
@@ -68,18 +64,18 @@ export function Reel({ label, slides }: ReelProps) {
             onClick={() => go(-1)}
             disabled={index === 0}
             aria-label="Image précédente"
-            className="absolute top-1/2 left-2 z-10 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm transition-opacity disabled:opacity-0 pointer-fine:grid"
+            className={cn("absolute z-10 hidden place-items-center disabled:invisible pointer-fine:grid", classNames.arrow, classNames.previous)}
           >
-            <ChevronLeft aria-hidden="true" className="size-5" />
+            <ChevronLeft aria-hidden="true" className="size-6" />
           </button>
           <button
             type="button"
             onClick={() => go(1)}
             disabled={index >= slides.length - 1}
             aria-label="Image suivante"
-            className="absolute top-1/2 right-2 z-10 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm transition-opacity disabled:opacity-0 pointer-fine:grid"
+            className={cn("absolute z-10 hidden place-items-center disabled:invisible pointer-fine:grid", classNames.arrow, classNames.next)}
           >
-            <ChevronRight aria-hidden="true" className="size-5" />
+            <ChevronRight aria-hidden="true" className="size-6" />
           </button>
         </>
       )}

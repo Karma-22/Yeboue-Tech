@@ -1,3 +1,5 @@
+import { tableRef } from "@/lib/orders/table-code";
+
 /** Identité et coordonnées de la plateforme. */
 export const site = {
   name: "Yéboué Tech",
@@ -28,9 +30,14 @@ export function whatsappUrl(message: string): string {
 }
 
 
+/** Le chemin de la page d'un établissement, ou d'une de ses tables : « /le-palmier/t/12-k3f9x2 ». */
+export function pagePath(slug: string, table?: { number: number; code?: string } | null): string {
+  return table ? `/${slug}/t/${tableRef(table)}` : `/${slug}`;
+}
+
 /** L'adresse publique d'un établissement, ou d'une de ses tables : c'est elle qui est dessinée dans le QR Code. */
-export function publicUrl(slug: string, tableNumber?: number): string {
-  return tableNumber === undefined ? `${site.url}/${slug}` : `${site.url}/${slug}/t/${tableNumber}`;
+export function publicUrl(slug: string, table?: { number: number; code?: string }): string {
+  return `${site.url}${pagePath(slug, table)}`;
 }
 
 /** Le site tourne encore sur un ordinateur : un QR Code imprimé maintenant ne mènerait nulle part. */

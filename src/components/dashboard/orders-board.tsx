@@ -1,143 +1,210 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { Plus, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { advanceOrder, liveToken } from "@/app/app/[estId]/actions";
+import { advanceOrder, keepTable, payTable, reopenTable } from "@/app/app/[estId]/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { Order, OrderStatus } from "@/lib/db/types";
+import type { Order, OrderStatus, Tab } from "@/lib/db/types";
 import { isOpen, STATUS_LABELS } from "@/lib/orders/rules";
+import { groupLines, isAlive } from "@/lib/orders/tab";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format";
+import { PushCard } from "./orders/push-card";
+import { AddDialog, TableDialog, type StaffMenu, type Target } from "./orders/staff-menu";
+import { clock, LoneOrder, plural, summary, TabCard, TONE, type BoardActions } from "./orders/tab-card";
+import { useOrders } from "./orders/use-orders";
+import { useRinger } from "./orders/use-ringer";
 
-/* L'écran de commandes (ARCHITECTURE.md §6.6) : elles arrivent en direct, une sonnerie les annonce. */
+/*
+ * L'écran de commandes (ARCHITECTURE.md §6.6) : une carte par addition. Les
+ * commandes arrivent en direct, et sonnent jusqu'à ce qu'on réponde.
+ */
 
 interface OrdersBoardProps {
   establishmentId: string;
-  /** Les commandes déjà là au chargement de la page. */
-  initial: Order[];
+  /** Ce qui est déjà là au chargement de la page. */
+  initial: { orders: Order[]; tabs: Tab[] };
   /** L'écoute commence à cet instant : on ne suit que le service en cours. */
   since: number;
+  /** La carte et la salle, pour les commandes prises de vive voix. */
+  menu: StaffMenu;
+  /** La clé qui permet à ce téléphone de recevoir les notifications. `null` : elles ne sont pas réglées sur le serveur. */
+  pushKey: string | null;
 }
 
-const TONE: Record<OrderStatus, "accent" | "signal" | "success" | "neutral" | "danger"> = {
-  new: "accent",
-  accepted: "signal",
-  ready: "success",
-  served: "neutral",
-  rejected: "danger",
-  cancelled: "danger",
-};
+const LOST = "Le serveur n'a pas répondu : Internet a peut-être coupé. Réessayez.";
 
-/** Deux notes brèves, fabriquées par le navigateur : aucun fichier son à télécharger. */
-function chime(context: AudioContext) {
-  [880, 1174.66].forEach((frequency, index) => {
-    const start = context.currentTime + index * 0.16;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.35, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.5);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start(start);
-    oscillator.stop(start + 0.55);
-  });
-}
-
-function since(timestamp: number, now: number): string {
-  const minutes = Math.max(0, Math.round((now - timestamp) / 60_000));
-  if (minutes < 1) return "À l'instant";
-  if (minutes < 60) return `Il y a ${minutes} min`;
-  return `Il y a ${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
-}
-
-export function OrdersBoard({ establishmentId, initial, since: start }: OrdersBoardProps) {
-  const [orders, setOrders] = useState(initial);
-  const [live, setLive] = useState<"connecting" | "on" | "off">("connecting");
-  const [sound, setSound] = useState(false);
+export function OrdersBoard({ establishmentId, initial, since: start, menu, pushKey }: OrdersBoardProps) {
+  const { orders, setOrders, tabs, setTabs, paidIds, link, lostAt } = useOrders(establishmentId, initial, start);
   const [now, setNow] = useState(start);
   const [rejecting, setRejecting] = useState<Order | null>(null);
+  const [paying, setPaying] = useState<Tab | null>(null);
+  const [paid, setPaid] = useState<Tab | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [target, setTarget] = useState<Target | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startAction] = useTransition();
-  const audio = useRef<AudioContext | null>(null);
-  const known = useRef(new Set(initial.map((order) => order.id)));
-  const soundOn = useRef(false);
-
-  // L'écoute en direct : un jeton du serveur ouvre la lecture des commandes de cet établissement.
-  useEffect(() => {
-    let cancelled = false;
-    let stop = () => {};
-    (async () => {
-      try {
-        const [{ connectStaff, watchOrders }, token] = await Promise.all([
-          import("@/lib/db/live"),
-          liveToken(establishmentId),
-        ]);
-        await connectStaff(token);
-        if (cancelled) return;
-        stop = watchOrders(
-          establishmentId,
-          start,
-          (next) => {
-            const fresh = next.some((order) => order.status === "new" && !known.current.has(order.id));
-            next.forEach((order) => known.current.add(order.id));
-            if (fresh && soundOn.current && audio.current) chime(audio.current);
-            setOrders(next);
-            setLive("on");
-          },
-          () => setLive("off"),
-        );
-      } catch {
-        if (!cancelled) setLive("off");
-      }
-    })();
-    return () => {
-      cancelled = true;
-      stop();
-    };
-  }, [establishmentId, start]);
 
   // L'heure avance toute seule, pour les « Il y a 4 min ».
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
+    const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 30_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
   }, []);
 
-  const toggleSound = () => {
-    // Les navigateurs n'autorisent le son qu'après un geste : c'est ce bouton.
-    if (!audio.current) audio.current = new AudioContext();
-    void audio.current.resume();
-    soundOn.current = !sound;
-    if (!sound) chime(audio.current);
-    setSound(!sound);
-  };
+  // « Rouvrir » reste une minute : le temps de voir qu'on s'est trompé de table.
+  useEffect(() => {
+    if (!paid) return;
+    const timer = window.setTimeout(() => setPaid(null), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [paid]);
 
-  const advance = (order: Order, status: OrderStatus, reason = "") =>
+  const ofTab = (tab: Tab) => orders.filter((order) => order.tabId === tab.id).sort((a, b) => a.createdAt - b.createdAt);
+  const known = new Set(tabs.map((tab) => tab.id));
+  const waiting = orders.filter((order) => order.status === "new").sort((a, b) => a.createdAt - b.createdAt);
+  const { ready, muted, unlock, setMuted } = useRinger({ waiting: waiting.length, alarm: link === "lost", heading: waiting[0]?.tableLabel ?? "Commandes" });
+
+  // À faire : une addition (ou une commande seule) qui attend quelque chose. Un client qui relance passe devant ; sinon, la plus ancienne d'abord.
+  const todo = [
+    ...tabs.map((tab) => ({ key: tab.id, tab, orders: ofTab(tab) })),
+    ...orders.filter((order) => !order.tabId || !known.has(order.tabId)).map((order) => ({ key: order.id, tab: null, orders: [order] })),
+  ]
+    .map((card) => ({ ...card, open: card.orders.filter((order) => isOpen(order.status)) }))
+    .filter((card) => card.open.length > 0)
+    .sort((a, b) => {
+      const pressing = (card: typeof a) => (card.open.some((order) => order.status === "new" && order.nudgedAt) ? 0 : 1);
+      return pressing(a) - pressing(b) || a.open[0].createdAt - b.open[0].createdAt;
+    });
+  const busy = new Set(todo.map((card) => card.key));
+  // À table : tout est servi, il reste à payer. À encaisser : plus un geste depuis 4 heures.
+  const due = tabs.filter((tab) => tab.total > 0 && !busy.has(tab.id)).sort((a, b) => a.touchedAt - b.touchedAt);
+  const seated = due.filter((tab) => isAlive(tab, now));
+  const left = due.filter((tab) => !isAlive(tab, now));
+  const closed = orders.filter((order) => !isOpen(order.status) && !(order.tabId && known.has(order.tabId)));
+  const open = tabs.filter((tab) => tab.total > 0);
+
+  const run = (call: () => Promise<{ ok: boolean; message?: string }>, done: () => void) =>
     startAction(async () => {
-      const result = await advanceOrder(establishmentId, order.id, status, reason);
+      const result = await call().catch(() => null);
+      if (!result) return setError(LOST);
       setError(result.ok ? null : (result.message ?? "Cela n'a pas fonctionné."));
-      // Sans le direct, on applique le changement à la main.
-      if (result.ok) setOrders((current) => current.map((entry) => (entry.id === order.id ? { ...entry, status } : entry)));
+      if (result.ok) done();
     });
 
-  const open = orders.filter((order) => isOpen(order.status)).sort((a, b) => a.createdAt - b.createdAt);
-  const closed = orders.filter((order) => !isOpen(order.status));
+  const advance = (order: Order, status: OrderStatus, reason = "") =>
+    run(
+      () => advanceOrder(establishmentId, order.id, status, reason),
+      // Sans le direct, on applique le changement à la main.
+      () => setOrders((current) => current.map((entry) => (entry.id === order.id ? { ...entry, status } : entry))),
+    );
+
+  const pay = (tab: Tab) => {
+    setPaying(null);
+    run(
+      () => payTable(establishmentId, tab.id),
+      () => {
+        setTabs((current) => current.filter((entry) => entry.id !== tab.id));
+        setPaid(tab);
+      },
+    );
+  };
+
+  const actions: BoardActions = {
+    pending,
+    advance: (order, status) => advance(order, status),
+    reject: setRejecting,
+    // Une commande pas encore servie : on demande, pour ne pas fermer la mauvaise table.
+    pay: (tab) => (busy.has(tab.id) ? setPaying(tab) : pay(tab)),
+    keep: (tab) =>
+      run(
+        () => keepTable(establishmentId, tab.id),
+        () => setTabs((current) => current.map((entry) => (entry.id === tab.id ? { ...entry, strangers: false } : entry))),
+      ),
+    addTo: (tab) => setTarget({ tableId: tab.tableId, tabId: tab.id, label: tab.label }),
+  };
 
   return (
     <div>
+      {link === "lost" && (
+        <p role="alert" className="mb-6 flex items-center gap-4 rounded-lg bg-danger p-5 text-on-danger">
+          <WifiOff aria-hidden="true" className="size-8 shrink-0" />
+          <span>
+            <strong className="block font-display text-xl leading-tight">Plus de connexion{lostAt ? ` depuis ${clock(lostAt)}` : ""}</strong>
+            Les commandes n&apos;arrivent plus sur cet écran. Vérifiez Internet : il se rebranche tout seul.
+          </span>
+        </p>
+      )}
+
+      {/* Tant que le navigateur n'a pas reçu un premier geste, il refuse de faire du bruit. */}
+      {!ready && !muted && (
+        <button
+          type="button"
+          onClick={() => void unlock()}
+          className="mb-6 flex w-full items-center gap-4 rounded-lg bg-accent p-5 text-left text-on-accent"
+        >
+          <Volume2 aria-hidden="true" className="size-8 shrink-0" />
+          <span>
+            <strong className="block font-display text-xl leading-tight">Touchez ici pour que ça sonne</strong>
+            Sans ce geste, votre navigateur garde le silence quand une commande arrive.
+          </span>
+        </button>
+      )}
+
+      {pushKey && <PushCard establishmentId={establishmentId} publicKey={pushKey} />}
+
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Badge tone={live === "on" ? "signal" : live === "off" ? "danger" : "neutral"} dot={live === "on" ? "live" : true}>
-          {live === "on" ? "En direct" : live === "off" ? "Direct coupé : rechargez la page" : "Connexion…"}
+        <Badge tone={link === "on" ? "signal" : link === "lost" ? "danger" : "neutral"} dot={link === "on" ? "live" : true}>
+          {link === "on" ? "En direct" : link === "lost" ? "Hors connexion" : "Connexion…"}
         </Badge>
-        <Button variant={sound ? "secondary" : "outline"} size="sm" onClick={toggleSound}>
-          {sound ? <Volume2 aria-hidden="true" className="size-4" /> : <VolumeX aria-hidden="true" className="size-4" />}
-          {sound ? "Son activé" : "Activer le son"}
+        <Button variant="outline" size="sm" onClick={() => setMuted(!muted)}>
+          {muted ? <VolumeX aria-hidden="true" className="size-4" /> : <Volume2 aria-hidden="true" className="size-4" />}
+          {muted ? "Remettre la sonnerie" : "Couper la sonnerie"}
         </Button>
       </div>
+
+      {/* Toute la salle d'un coup d'œil : combien de tables, et combien à encaisser. */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-line bg-surface-raised px-5 py-4">
+        <p>
+          <span className="block font-display text-2xl leading-tight font-bold tabular-nums">{formatPrice(open.reduce((sum, tab) => sum + tab.total, 0))}</span>
+          <span className="text-sm text-fg-muted">{open.length === 0 ? "Aucune table ouverte" : `${plural(open.length, "table")} ouverte${open.length > 1 ? "s" : ""}, à encaisser`}</span>
+        </p>
+        <Button variant="secondary" onClick={() => setPicking(true)}>
+          <Plus aria-hidden="true" className="size-4" />
+          Table
+        </Button>
+      </div>
+
+      {paid && (
+        <p role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-success-soft px-4 py-2.5 text-sm font-medium text-success-text">
+          <span>
+            {paid.label} : {formatPrice(paid.total)}, payée. La table est libre.
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pending}
+            onClick={() =>
+              run(
+                () => reopenTable(establishmentId, paid.id),
+                () => {
+                  setTabs((current) => (current.some((entry) => entry.id === paid.id) ? current : [...current, paid]));
+                  setPaid(null);
+                },
+              )
+            }
+          >
+            Rouvrir
+          </Button>
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="mb-4 rounded-md bg-danger-soft px-4 py-3 text-sm font-medium text-danger-text">
@@ -145,18 +212,18 @@ export function OrdersBoard({ establishmentId, initial, since: start }: OrdersBo
         </p>
       )}
 
-      {open.length === 0 && (
+      {todo.length === 0 && (
         <div className="rounded-lg border border-dashed border-line-strong p-10 text-center">
-          <p className="font-display text-xl font-bold">Aucune commande en cours.</p>
-          <p className="mt-2 text-fg-muted">Elles apparaîtront ici dès qu&apos;un client validera son panier.</p>
+          <p className="font-display text-xl font-bold">Rien à préparer.</p>
+          <p className="mt-2 text-fg-muted">Une commande apparaît ici dès qu&apos;une table envoie son panier.</p>
         </div>
       )}
 
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="grid items-start gap-4 sm:grid-cols-2">
         <AnimatePresence initial={false}>
-          {open.map((order) => (
+          {todo.map((card) => (
             <motion.li
-              key={order.id}
+              key={card.key}
               layout
               initial={{ opacity: 0, scale: 0.92, y: -12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -164,65 +231,58 @@ export function OrdersBoard({ establishmentId, initial, since: start }: OrdersBo
               transition={{ type: "spring", stiffness: 380, damping: 30 }}
               className={cn(
                 "flex flex-col rounded-lg border bg-surface-raised p-5 shadow-sm",
-                order.status === "new" ? "border-accent" : "border-line",
+                card.open.some((order) => order.status === "new") ? "border-accent" : "border-line",
               )}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate font-display text-xl leading-tight font-bold">{order.tableLabel}</p>
-                  <p className="text-sm text-fg-muted">{since(order.createdAt, now)}</p>
-                </div>
-                <Badge tone={TONE[order.status]} dot={order.status === "new" ? "live" : false}>
-                  {STATUS_LABELS[order.status]}
-                </Badge>
-              </div>
-              <ul className="mt-4 grid gap-1.5">
-                {order.lines.map((line) => (
-                  <li key={line.itemId} className="flex gap-2.5">
-                    <span className="font-display font-bold tabular-nums">{line.quantity} ×</span>
-                    <span>{line.name}</span>
-                  </li>
-                ))}
-              </ul>
-              {order.note && (
-                <p className="mt-3 rounded-md bg-warning-soft px-3 py-2 text-sm font-medium text-warning-text">
-                  « {order.note} »
-                </p>
+              {card.tab ? (
+                <TabCard tab={card.tab} orders={card.orders} now={now} actions={actions} />
+              ) : (
+                <LoneOrder order={card.orders[0]} paid={paidIds.includes(card.orders[0].tabId ?? "")} now={now} actions={actions} />
               )}
-              <p className="mt-4 mb-4 border-t border-line pt-3 text-right font-display text-lg font-bold tabular-nums">
-                {formatPrice(order.total)}
-              </p>
-              <div className="mt-auto flex gap-2">
-                {order.status === "new" && (
-                  <>
-                    <Button variant="outline" disabled={pending} onClick={() => setRejecting(order)}>
-                      Refuser
-                    </Button>
-                    <Button className="flex-1" disabled={pending} onClick={() => advance(order, "accepted")}>
-                      Accepter
-                    </Button>
-                  </>
-                )}
-                {order.status === "accepted" && (
-                  <>
-                    <Button variant="outline" disabled={pending} onClick={() => advance(order, "cancelled")}>
-                      Annuler
-                    </Button>
-                    <Button variant="secondary" className="flex-1" disabled={pending} onClick={() => advance(order, "ready")}>
-                      Prête
-                    </Button>
-                  </>
-                )}
-                {order.status === "ready" && (
-                  <Button variant="secondary" className="flex-1" disabled={pending} onClick={() => advance(order, "served")}>
-                    Servie
-                  </Button>
-                )}
-              </div>
             </motion.li>
           ))}
         </AnimatePresence>
       </ul>
+
+      {seated.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-4 font-display text-lg font-bold">À table ({seated.length})</h2>
+          <ul className="grid items-start gap-3 sm:grid-cols-2">
+            {seated.map((tab) => (
+              <li key={tab.id} className="rounded-lg border border-line bg-surface-raised p-4">
+                <TabCard tab={tab} orders={ofTab(tab)} now={now} compact actions={actions} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {left.length > 0 && (
+        <section className="mt-10">
+          <h2 className="font-display text-lg font-bold">À encaisser ({left.length})</h2>
+          <p className="mt-1 mb-4 text-sm text-fg-muted">
+            Plus un geste depuis 4 heures. Ces tables sont libres pour les clients suivants, mais « Payée » n&apos;a pas été touchée.
+          </p>
+          <ul className="divide-y divide-line rounded-lg border border-line bg-surface-raised">
+            {left.map((tab) => (
+              <li key={tab.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{tab.label}</span>
+                  <span className="text-fg-muted">
+                    {summary(tab)}, {clock(tab.orderedAt ?? tab.touchedAt)}
+                  </span>
+                </span>
+                <span className="ml-auto flex items-center gap-3">
+                  <span className="font-semibold tabular-nums">{formatPrice(tab.total)}</span>
+                  <Button size="sm" variant="secondary" disabled={pending} onClick={() => actions.pay(tab)}>
+                    Payée
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {closed.length > 0 && (
         <details className="mt-10">
@@ -231,14 +291,20 @@ export function OrdersBoard({ establishmentId, initial, since: start }: OrdersBo
             {closed.map((order) => (
               <li key={order.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold">{order.tableLabel}</span>
+                  <span className="block truncate font-semibold">
+                    {order.tableLabel}, {clock(order.createdAt)}
+                  </span>
                   <span className="text-fg-muted">
-                    {order.lines.map((line) => `${line.quantity} × ${line.name}`).join(", ")}
+                    {groupLines(order.lines)
+                      .map((line) => `${line.quantity} × ${line.name}`)
+                      .join(", ")}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-3">
                   <span className="tabular-nums">{formatPrice(order.total)}</span>
-                  <Badge tone={TONE[order.status]}>{STATUS_LABELS[order.status]}</Badge>
+                  <Badge tone={TONE[order.status]}>
+                    {order.status === "cancelled" && order.cancelledBy === "guest" ? "Annulée par le client" : STATUS_LABELS[order.status]}
+                  </Badge>
                 </span>
               </li>
             ))}
@@ -246,12 +312,61 @@ export function OrdersBoard({ establishmentId, initial, since: start }: OrdersBo
         </details>
       )}
 
+      {picking && (
+        <TableDialog
+          menu={menu}
+          tabs={tabs}
+          now={now}
+          onClose={() => setPicking(false)}
+          onPick={(next) => {
+            setPicking(false);
+            setTarget(next);
+          }}
+        />
+      )}
+      {target && (
+        <AddDialog
+          establishmentId={establishmentId}
+          menu={menu}
+          target={target}
+          onClose={() => setTarget(null)}
+          onAdded={(order, tab) => {
+            setTarget(null);
+            // Sans le direct, on l'affiche à la main.
+            setOrders((current) => (current.some((entry) => entry.id === order.id) ? current : [order, ...current]));
+            setTabs((current) => {
+              const others = current.filter((entry) => entry.id !== tab.id);
+              const shown = current.find((entry) => entry.id === tab.id);
+              return [...others, shown && shown.rev > tab.rev ? shown : tab];
+            });
+          }}
+        />
+      )}
+
+      {paying && (
+        <Dialog open onOpenChange={(isOpening) => !isOpening && setPaying(null)}>
+          <DialogContent>
+            <DialogTitle>{paying.label} a payé ?</DialogTitle>
+            <DialogDescription>
+              Une commande de cette table n&apos;est pas encore servie. Elle restera affichée jusqu&apos;à « Servie », et la table sera libre pour les clients
+              suivants.
+            </DialogDescription>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setPaying(null)}>
+                Pas encore
+              </Button>
+              <Button onClick={() => pay(paying)}>Oui, {formatPrice(paying.total)} payés</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
       {rejecting && (
         <Dialog open onOpenChange={(isOpening) => !isOpening && setRejecting(null)}>
           <DialogContent>
             <DialogTitle>Refuser cette commande ?</DialogTitle>
             <DialogDescription>
-              {rejecting.tableLabel}. Le client verra le motif sur son téléphone.
+              {rejecting.tableLabel}. Le client verra le motif, et ses plats reviendront dans son panier : il pourra corriger et renvoyer.
             </DialogDescription>
             <form
               className="grid gap-4"

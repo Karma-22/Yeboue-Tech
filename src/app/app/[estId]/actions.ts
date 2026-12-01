@@ -2,10 +2,11 @@
 
 import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { PLANS, PLAN_IDS, type PlanId } from "@/config/plans";
 import { type Action } from "@/lib/auth/permissions";
 import { assertAccess, type Access } from "@/lib/auth/session";
-import { canEdit, hasFeature, startTrial, subscriptionState } from "@/lib/billing/subscription";
+import { canEdit, currentPlan, hasFeature, startTrial, subscriptionState } from "@/lib/billing/subscription";
 import { createInvitation, deleteInvitation, listInvitations } from "@/lib/db/admin";
 import { pageTag } from "@/lib/db/core";
 import {
@@ -28,9 +29,16 @@ import {
   updateItem,
 } from "@/lib/db/menu";
 import { setOrderStatus, TransitionError } from "@/lib/db/orders";
-import { createZone, deleteZone, getFloor } from "@/lib/db/tables";
-import { ORDER_STATUSES, ROLES, type OrderStatus, type Role } from "@/lib/db/types";
+import { deviceId, removeDevice, saveDevice } from "@/lib/db/push";
+import { createZone, deleteZone, getFloor, protectTables, renewTableCode } from "@/lib/db/tables";
+import { keepTab, payTab, reopenTab, staffOrder } from "@/lib/db/tabs";
+import { ORDER_STATUSES, ROLES, type Order, type OrderStatus, type Role, type Tab } from "@/lib/db/types";
 import { adminAuth } from "@/lib/firebase/admin";
+import { buildOrderLines, MAX_LINES, MAX_QUANTITY } from "@/lib/orders/rules";
+import { loadPublicPage } from "@/lib/public/load";
+import { notifyTest, pushPublicKey } from "@/lib/push/notify";
+import { isPushService } from "@/lib/push/web-push";
+import { isEmptyTheme } from "@/lib/theme/types";
 import {
   appearanceSchema,
   categorySchema,
@@ -126,6 +134,7 @@ export async function saveAppearance(
   await updateEstablishment(establishmentId, {
     template: parsed.data.template,
     accentColor: parsed.data.accentColor.toUpperCase(),
+    theme: isEmptyTheme(parsed.data.theme) ? null : parsed.data.theme,
   });
   publish(access);
   return { ok: true, message: "L'apparence de votre page est enregistrée." };
@@ -289,6 +298,24 @@ export async function removeZone(establishmentId: string, zoneId: string): Promi
   return { ok: true };
 }
 
+/** Donne un code aux tables créées avant les codes : sans code, une table ne reçoit pas de commande. */
+export async function protectFloor(establishmentId: string): Promise<ActionResult> {
+  const access = await editor(establishmentId, "tables.edit");
+  if (!access) return { ok: false, message: READ_ONLY };
+  await protectTables(establishmentId);
+  publish(access);
+  return { ok: true };
+}
+
+/** Change le code d'une table : l'ancien QR Code cesse de marcher, il faut réimprimer celui-là. */
+export async function renewTable(establishmentId: string, tableId: string): Promise<ActionResult> {
+  const access = await editor(establishmentId, "tables.edit");
+  if (!access) return { ok: false, message: READ_ONLY };
+  if (!(await renewTableCode(establishmentId, String(tableId)))) return { ok: false, message: "Cette table n'existe plus." };
+  publish(access);
+  return { ok: true };
+}
+
 /* ——— Commandes ——— */
 
 /** Le jeton qui ouvre l'écoute en direct des commandes dans le navigateur d'un membre. */
@@ -306,12 +333,108 @@ export async function advanceOrder(
   await assertAccess(establishmentId, "orders.handle");
   if (!ORDER_STATUSES.includes(status)) return { ok: false, message: "État inconnu." };
   try {
-    await setOrderStatus(establishmentId, orderId, status, String(reason).trim().slice(0, 120));
+    await setOrderStatus(establishmentId, orderId, status, { rejectReason: String(reason).trim().slice(0, 120) });
   } catch (error) {
     // Un collègue a été plus rapide : la commande a déjà avancé.
     if (error instanceof TransitionError) return { ok: false, message: "Cette commande a déjà changé d'état." };
     throw error;
   }
+  return { ok: true };
+}
+
+const tabId = z.uuid();
+const staffOrderSchema = z.object({
+  tableId: z.string().min(1).max(64),
+  /** L'addition où ajouter ; `null` : en ouvrir une. */
+  tabId: tabId.nullable(),
+  /** Le numéro de ce geste : répété, il n'ajoute rien deux fois. */
+  requestId: z.uuid(),
+  cart: z
+    .array(z.object({ itemId: z.string().min(1).max(64), quantity: z.number().int().min(1).max(MAX_QUANTITY) }))
+    .min(1)
+    .max(MAX_LINES),
+});
+
+/** Ce qui est commandé de vive voix entre dans la même addition : « + Ajouter » et « + Table ». */
+export async function addToTable(
+  establishmentId: string,
+  input: z.input<typeof staffOrderSchema>,
+): Promise<ActionResult & { order?: Order; tab?: Tab }> {
+  const access = await assertAccess(establishmentId, "orders.handle");
+  if (!hasFeature(access.establishment.subscription, "dineInOrders", Date.now())) {
+    return { ok: false, message: "La commande sur place n'est pas ouverte." };
+  }
+  const parsed = staffOrderSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Cette commande n'a pas pu être lue." };
+  const table = (await loadPublicPage(access.establishment.slug))?.tables.find((entry) => entry.id === parsed.data.tableId);
+  if (!table) return { ok: false, message: "Cette table n'existe plus." };
+
+  const { items } = await getMenu(establishmentId);
+  const built = buildOrderLines(parsed.data.cart, items);
+  if ("error" in built) {
+    const name = items.find((item) => item.id === built.itemId)?.name ?? "Un article";
+    const messages: Record<typeof built.error, string> = {
+      empty: "Choisissez au moins un plat.",
+      "too-large": "C'est trop pour une seule fois.",
+      "unknown-item": "Un plat n'est plus sur la carte. Rechargez la page.",
+      unavailable: `« ${name} » est en rupture.`,
+      "no-price": `« ${name} » n'a pas de prix.`,
+    };
+    return { ok: false, message: messages[built.error] };
+  }
+  const result = await staffOrder(
+    { establishmentId, tableId: table.id, tableLabel: table.label },
+    parsed.data.tabId,
+    parsed.data.requestId,
+    built,
+  );
+  return result ? { ok: true, ...result } : { ok: false, message: "Cette addition vient d'être fermée." };
+}
+
+/** « Payée » : l'addition se ferme et la table redevient libre. */
+export async function payTable(establishmentId: string, id: string): Promise<ActionResult> {
+  await assertAccess(establishmentId, "orders.handle");
+  if (!tabId.safeParse(id).success || !(await payTab(establishmentId, id))) return { ok: false, message: "Cette addition est déjà fermée." };
+  return { ok: true };
+}
+
+/** « Payée » a été touchée par erreur. */
+export async function reopenTable(establishmentId: string, id: string): Promise<ActionResult> {
+  await assertAccess(establishmentId, "orders.handle");
+  const done = tabId.safeParse(id).success && (await reopenTab(establishmentId, id));
+  return done ? { ok: true } : { ok: false, message: "Il est trop tard pour la rouvrir." };
+}
+
+/** « Pas encore » payée : de nouveaux clients sont arrivés, mais ceux-là sont toujours à table. */
+export async function keepTable(establishmentId: string, id: string): Promise<ActionResult> {
+  await assertAccess(establishmentId, "orders.handle");
+  const done = tabId.safeParse(id).success && (await keepTab(establishmentId, id));
+  return done ? { ok: true } : { ok: false, message: "Cette addition est déjà fermée." };
+}
+
+/* ——— Notifications ——— */
+
+const deviceSchema = z.object({
+  endpoint: z.string().max(1000).refine(isPushService),
+  p256dh: z.string().regex(/^[\w-]{80,100}$/),
+  auth: z.string().regex(/^[\w-]{16,32}$/),
+  label: z.string().trim().max(60),
+});
+
+/** Ce téléphone recevra les commandes en notification. Un message d'essai part aussitôt. */
+export async function addPushDevice(establishmentId: string, device: unknown): Promise<ActionResult> {
+  const access = await assertAccess(establishmentId, "orders.handle");
+  const parsed = deviceSchema.safeParse(device);
+  if (!parsed.success || pushPublicKey() === null) return { ok: false, message: "Ce téléphone n'a pas pu être enregistré." };
+  const entry = { ...parsed.data, userId: access.session.userId, createdAt: Date.now() };
+  if (!(await saveDevice(establishmentId, entry))) return { ok: false, message: "Trop de téléphones sont déjà enregistrés." };
+  const heard = await notifyTest(establishmentId, { ...entry, id: deviceId(entry.endpoint) });
+  return heard ? { ok: true } : { ok: false, message: "Ce téléphone est enregistré, mais le message d'essai n'est pas parti. Vérifiez Internet, puis réessayez." };
+}
+
+export async function removePushDevice(establishmentId: string, endpoint: string): Promise<ActionResult> {
+  await assertAccess(establishmentId, "orders.handle");
+  await removeDevice(establishmentId, deviceId(String(endpoint)));
   return { ok: true };
 }
 
@@ -323,7 +446,8 @@ export async function invite(establishmentId: string, _previous: FormState, form
   const parsed = parseForm(invitationSchema, formData);
   if ("state" in parsed) return parsed.state;
 
-  const plan = PLANS[access.establishment.subscription?.plan ?? "menu"];
+  const { subscription } = access.establishment;
+  const plan = PLANS[subscription ? currentPlan(subscription) : "menu"];
   const [members, pending] = await Promise.all([listMembers(establishmentId), listInvitations(establishmentId)]);
   if (members.length + pending.length >= plan.maxMembers) {
     return { message: `L'offre « ${plan.name} » donne ${plan.maxMembers} accès. Retirez quelqu'un, ou changez d'offre.` };
