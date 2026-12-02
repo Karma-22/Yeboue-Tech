@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { can } from "@/lib/auth/permissions";
-import { getSession } from "@/lib/auth/session";
+import { getAdmin } from "@/lib/auth/admin";
+import { adminCan } from "@/lib/auth/admin-roles";
+import { getCurrentUser, getSession } from "@/lib/auth/session";
 import { getMember } from "@/lib/db/establishments";
 import { adminStorage } from "@/lib/firebase/admin";
 
@@ -22,6 +24,9 @@ export async function POST(request: Request) {
   const session = await getSession();
   if (!session?.emailVerified) return refuse(401, "Connectez-vous pour envoyer une photo.");
 
+  const user = await getCurrentUser();
+  if (!user || user.blocked || (user.sessionsFrom ?? 0) > session.authTime * 1000 + 999) return refuse(401, "Reconnectez-vous pour envoyer une photo.");
+
   const form = await request.formData().catch(() => null);
   const establishmentId = form?.get("establishmentId");
   const kind = form?.get("kind");
@@ -31,7 +36,9 @@ export async function POST(request: Request) {
   }
   if (!(files.thumb instanceof Blob) || !(files.large instanceof Blob)) return refuse(400, "Envoi incomplet.");
 
-  const member = session.superAdmin ? { role: "owner" as const } : await getMember(establishmentId, session.userId);
+  const admin = await getAdmin();
+  const helping = admin !== null && adminCan(admin.role, "establishments.open");
+  const member = helping ? { role: "owner" as const } : await getMember(establishmentId, session.userId);
   if (!member || !can(member.role, kind === "item" ? "menu.edit" : "page.edit")) {
     return refuse(403, "Vous n'avez pas le droit de modifier cet établissement.");
   }

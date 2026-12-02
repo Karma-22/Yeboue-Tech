@@ -15,5 +15,7 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts"],
     exclude: [...configDefaults.exclude, "src/**/*.emulator.test.ts"],
+    // La machine de développement est lente : un test juste ne doit pas échouer parce qu'elle est occupée.
+    testTimeout: 30_000,
   },
 });

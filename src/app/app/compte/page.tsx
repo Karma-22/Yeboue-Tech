@@ -12,7 +12,7 @@ export default async function AccountPage() {
   const { user, session } = await requireUser();
   return (
     <>
-      <AccountBar admin={session.superAdmin} />
+      <AccountBar admin={session.admin} />
       <main className="mx-auto grid max-w-2xl gap-6 px-5 py-10 sm:px-8">
         <PageHeader title="Mon compte" className="mb-2" />
         <Section title="Mon profil">

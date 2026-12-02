@@ -6,6 +6,9 @@ const RESERVED = [
   // Pages de la plateforme (ARCHITECTURE.md §4)
   "app",
   "admin",
+  "acces",
+  "acces-admin",
+  "recu",
   "api",
   "tarifs",
   "fonctionnement",

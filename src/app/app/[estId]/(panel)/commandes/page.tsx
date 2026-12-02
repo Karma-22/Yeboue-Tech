@@ -8,6 +8,7 @@ import { PLANS } from "@/config/plans";
 import { can } from "@/lib/auth/permissions";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState } from "@/lib/billing/panel";
+import { getCatalog } from "@/lib/settings/load";
 import { listOrdersSince } from "@/lib/db/orders";
 import { listOpenTabs } from "@/lib/db/tabs";
 import { loadPublicPage } from "@/lib/public/load";
@@ -44,7 +45,7 @@ async function staffMenu(slug: string): Promise<StaffMenu> {
 export default async function OrdersPage({ params }: PageProps<"/app/[estId]/commandes">) {
   const { estId } = await params;
   const { establishment, member } = await requireAccess(estId, "orders.handle");
-  const panel = panelState(establishment);
+  const panel = panelState(establishment, await getCatalog());
 
   if (!panel.features.dineInOrders) {
     return (

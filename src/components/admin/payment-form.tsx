@@ -1,29 +1,24 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { recordPaymentAction } from "@/app/admin/actions";
+import { recordPayment } from "@/app/admin/paiements/actions";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormNotice } from "@/components/ui/form-notice";
 import { Input, Select } from "@/components/ui/input";
-import { PLAN_IDS, PLANS, type PlanId } from "@/config/plans";
-
-const METHODS = [
-  ["wave", "Wave"],
-  ["orange", "Orange Money"],
-  ["mtn", "MTN MoMo"],
-  ["moov", "Moov Money"],
-  ["cash", "Espèces"],
-] as const;
+import { PLAN_IDS, type PlanId } from "@/config/plans";
+import { DURATIONS, quote } from "@/lib/billing/quote";
+import { METHOD_LABELS, type Catalog } from "@/lib/settings/types";
+import { formatPrice } from "@/lib/utils/format";
 
 /** Enregistrer un paiement reçu : l'offre, la durée, le montant. L'abonnement est prolongé d'autant. */
-export function PaymentForm({ establishmentId, plan: initialPlan }: { establishmentId: string; plan: PlanId }) {
-  const [state, action, pending] = useActionState(recordPaymentAction, {});
+export function PaymentForm({ establishmentId, plan: initialPlan, catalog }: { establishmentId: string; plan: PlanId; catalog: Catalog }) {
+  const [state, action, pending] = useActionState(recordPayment, {});
   const [plan, setPlan] = useState<PlanId>(initialPlan);
-  const [months, setMonths] = useState(1);
+  const [months, setMonths] = useState<number>(1);
   // Le montant suit l'offre et la durée, tant qu'il n'a pas été corrigé à la main.
   const [amount, setAmount] = useState<string | null>(null);
-  const expected = PLANS[plan].monthlyPrice * months;
+  const price = quote(catalog, plan, months);
 
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2" noValidate>
@@ -32,34 +27,41 @@ export function PaymentForm({ establishmentId, plan: initialPlan }: { establishm
         <Select name="plan" value={plan} onChange={(event) => setPlan(event.target.value as PlanId)}>
           {PLAN_IDS.map((id) => (
             <option key={id} value={id}>
-              {PLANS[id].name}
+              {catalog.plans[id].name}
             </option>
           ))}
         </Select>
       </Field>
       <Field label="Durée" error={state.errors?.months}>
         <Select name="months" value={months} onChange={(event) => setMonths(Number(event.target.value))}>
-          {[1, 3, 6, 12].map((value) => (
+          {DURATIONS.map((value) => (
             <option key={value} value={value}>
               {value} mois
             </option>
           ))}
         </Select>
       </Field>
-      <Field label="Montant reçu (F CFA)" hint={`Prix de l'offre pour cette durée : ${expected}.`} error={state.errors?.amount}>
-        <Input name="amount" inputMode="numeric" value={amount ?? String(expected)} onChange={(event) => setAmount(event.target.value)} required />
+      <Field
+        label="Montant reçu (F CFA)"
+        hint={price.off > 0 ? `Prix avec la remise : ${formatPrice(price.total)} au lieu de ${formatPrice(price.list)}.` : `Prix de l'offre pour cette durée : ${formatPrice(price.total)}.`}
+        error={state.errors?.amount}
+      >
+        <Input name="amount" inputMode="numeric" value={amount ?? String(price.total)} onChange={(event) => setAmount(event.target.value)} required />
       </Field>
       <Field label="Moyen de paiement" error={state.errors?.method}>
         <Select name="method" defaultValue="wave">
-          {METHODS.map(([value, label]) => (
+          {Object.entries(METHOD_LABELS).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
             </option>
           ))}
         </Select>
       </Field>
-      <Field label="Référence" hint="Le numéro de la transaction, si vous l'avez." optional error={state.errors?.reference} className="sm:col-span-2">
-        <Input name="reference" maxLength={60} />
+      <Field label="Référence" hint="Le numéro de la transaction, si vous l'avez." optional error={state.errors?.reference}>
+        <Input name="reference" maxLength={60} autoComplete="off" />
+      </Field>
+      <Field label="Code promo" hint="S'il en a un : il sera compté comme utilisé." optional error={state.errors?.promo}>
+        <Input name="promo" maxLength={24} autoComplete="off" className="uppercase" />
       </Field>
       <FormNotice state={state} className="sm:col-span-2" />
       <Button type="submit" loading={pending} className="justify-self-start">

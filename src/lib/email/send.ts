@@ -1,6 +1,8 @@
 import "server-only";
 
 import { site } from "@/config/site";
+import { getSettings } from "@/lib/settings/load";
+import { contactOf } from "@/lib/settings/types";
 import { EMAIL_PROBLEMS, emailConfig, maskSecrets } from "./config";
 import { codeEmail, renderEmail, type Email } from "./template";
 
@@ -74,7 +76,18 @@ async function deliver(email: Email, body: Body): Promise<void> {
 }
 
 export async function sendEmail(email: Email): Promise<void> {
-  await deliver(email, renderEmail(email));
+  await deliver(email, renderEmail(email, contactOf(await getSettings())));
+}
+
+/** Comme `sendEmail`, mais ne fait jamais échouer l'appelant : vrai si l'e-mail est parti. */
+export async function trySendEmail(email: Email): Promise<boolean> {
+  try {
+    await sendEmail(email);
+    return true;
+  } catch (error) {
+    console.error("Un e-mail n'est pas parti :", maskSecrets(error instanceof Error ? error.message : String(error)));
+    return false;
+  }
 }
 
 /**
@@ -82,7 +95,7 @@ export async function sendEmail(email: Email): Promise<void> {
  * cause s'écrit dans le journal du serveur (sans aucune clé), et la personne
  * peut redemander un code. Rend `false` dans ce cas.
  */
-export async function sendCodeEmail(to: string, code: string, purpose: "verify" | "reset"): Promise<boolean> {
+export async function sendCodeEmail(to: string, code: string, purpose: "verify" | "reset" | "admin"): Promise<boolean> {
   try {
     await sendEmail(codeEmail(to, code, purpose));
     return true;

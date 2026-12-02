@@ -7,8 +7,10 @@ import { MenuEditor } from "@/components/dashboard/menu-editor";
 import { AccountBar } from "@/components/dashboard/page-header";
 import { Steps } from "@/components/dashboard/steps";
 import { Button } from "@/components/ui/button";
-import { TRIAL } from "@/config/plans";
 import { requireAccess } from "@/lib/auth/session";
+import { formatDate } from "@/lib/utils/format";
+import { catalogOf } from "@/lib/settings/types";
+import { getSettings, nextOpening } from "@/lib/settings/load";
 import { parseTheme } from "@/lib/theme/schema";
 import { getMenu } from "@/lib/db/menu";
 import { cn } from "@/lib/utils/cn";
@@ -25,6 +27,9 @@ export default async function CreationPage({ params }: PageProps<"/app/[estId]/c
   const { establishment, session } = await requireAccess(estId, "billing.manage");
   if (establishment.subscription !== null) redirect(`/app/${estId}`);
 
+  const settings = await getSettings();
+  const catalog = catalogOf(settings);
+  const opening = await nextOpening();
   const step = Math.min(4, Math.max(2, establishment.setupStep ?? 2));
   const goTo = {
     2: goToStep.bind(null, estId, 2),
@@ -35,7 +40,7 @@ export default async function CreationPage({ params }: PageProps<"/app/[estId]/c
 
   return (
     <>
-      <AccountBar admin={session.superAdmin} />
+      <AccountBar admin={session.admin} />
       <main className={cn("mx-auto px-5 py-10 sm:px-8", step === 2 ? "max-w-6xl" : "max-w-2xl")}>
         <div className="max-w-2xl">
           <Steps current={step} goTo={goTo} />
@@ -55,6 +60,7 @@ export default async function CreationPage({ params }: PageProps<"/app/[estId]/c
               theme={parseTheme(establishment.theme)}
               logoUrl={establishment.logoUrl}
               coverUrl={establishment.coverUrl}
+              hiddenTemplates={settings.hiddenTemplates}
               submitLabel="Continuer"
               after={goTo[3]}
             />
@@ -88,11 +94,12 @@ export default async function CreationPage({ params }: PageProps<"/app/[estId]/c
           <>
             <h1 className="type-display-3 mt-8">Choisissez votre offre.</h1>
             <p className="mt-2 mb-9 text-fg-muted">
-              Pendant {TRIAL.days} jours, tout est ouvert et vous ne payez rien, quelle que soit l&apos;offre. Dites-nous
+              {opening !== null && `Le site ouvre le ${formatDate(opening)} : vos jours gratuits commencent ce jour-là, et pas avant. `}
+              Pendant {catalog.trialDays} jours, tout est ouvert et vous ne payez rien, quelle que soit l&apos;offre. Dites-nous
               seulement laquelle vous garderiez ensuite : vous pourrez changer d&apos;avis. Dès que vous validez, votre
               page est en ligne et votre QR Code est prêt.
             </p>
-            <PlanStepForm establishmentId={estId} whatsapp={establishment.whatsapp} />
+            <PlanStepForm establishmentId={estId} whatsapp={establishment.whatsapp} plans={catalog.plans} trialDays={catalog.trialDays} />
           </>
         )}
       </main>

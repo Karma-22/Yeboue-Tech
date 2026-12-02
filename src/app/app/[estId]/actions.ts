@@ -3,11 +3,17 @@
 import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { after } from "next/server";
 import { PLANS, PLAN_IDS, type PlanId } from "@/config/plans";
+import { tellFounder } from "@/lib/admin/notify";
 import { type Action } from "@/lib/auth/permissions";
+import { getAdmin } from "@/lib/auth/admin";
 import { assertAccess, type Access } from "@/lib/auth/session";
 import { canEdit, currentPlan, hasFeature, startTrial, subscriptionState } from "@/lib/billing/subscription";
+import { promoProblem, PROMO_PROBLEMS, quote } from "@/lib/billing/quote";
 import { createInvitation, deleteInvitation, listInvitations } from "@/lib/db/admin";
+import { createClaim, getPromo } from "@/lib/db/billing";
+import { createHelp } from "@/lib/db/crm";
 import { pageTag } from "@/lib/db/core";
 import {
   listMembers,
@@ -37,11 +43,15 @@ import { adminAuth } from "@/lib/firebase/admin";
 import { buildOrderLines, MAX_LINES, MAX_QUANTITY } from "@/lib/orders/rules";
 import { loadPublicPage } from "@/lib/public/load";
 import { notifyTest, pushPublicKey } from "@/lib/push/notify";
-import { isPushService } from "@/lib/push/web-push";
+import { pushDeviceSchema } from "@/lib/push/schema";
+import { getCatalog, getSettings } from "@/lib/settings/load";
+import { METHOD_LABELS } from "@/lib/settings/types";
 import { isEmptyTheme } from "@/lib/theme/types";
 import {
   appearanceSchema,
   categorySchema,
+  claimSchema,
+  helpSchema,
   informationSchema,
   invitationSchema,
   itemSchema,
@@ -50,6 +60,8 @@ import {
   zoneSchema,
   type FormState,
 } from "@/lib/validation/forms";
+import { formatPrice } from "@/lib/utils/format";
+import { allow } from "@/lib/utils/rate-limit";
 import { sampleMenu } from "@/templates/sample";
 
 /*
@@ -64,13 +76,16 @@ export interface ActionResult {
   message?: string;
 }
 
-const READ_ONLY = "Votre abonnement a expiré : renouvelez-le pour modifier votre établissement.";
+const READ_ONLY = "Cette modification n'est pas possible pour l'instant : abonnement expiré, ou site en travaux. Le bandeau en haut de la page dit pourquoi.";
 const MAX_TABLES = 400;
 
 /** Exige le droit demandé, et un abonnement qui permet encore de modifier. */
 async function editor(establishmentId: string, action: Action): Promise<Access | null> {
   const access = await assertAccess(establishmentId, action);
-  return canEdit(subscriptionState(access.establishment.subscription, Date.now())) ? access : null;
+  const settings = await getSettings();
+  // En travaux, la carte et les commandes continuent ; seules les modifications attendent.
+  if (settings.maintenance && !(await getAdmin())) return null;
+  return canEdit(subscriptionState(access.establishment.subscription, Date.now(), settings)) ? access : null;
 }
 
 /** À appeler après chaque changement : la page publique est reconstruite, le tableau de bord rafraîchi. */
@@ -110,12 +125,25 @@ export async function startTrialAction(
   if ("state" in parsed) return parsed.state;
   if (access.establishment.subscription !== null) redirect(`/app/${establishmentId}`);
 
+  const settings = await getSettings();
   await updateEstablishment(establishmentId, {
     whatsapp: parsed.data.whatsapp,
     published: true,
     setupStep: null,
-    subscription: startTrial(parsed.data.plan, Date.now()),
+    subscription: startTrial(parsed.data.plan, Date.now(), settings),
   });
+  const { establishment, user } = access;
+  if (!establishment.test) {
+    after(() =>
+      tellFounder({
+        title: "Nouveau restaurant en ligne",
+        body: `${establishment.name}, ${establishment.district}`,
+        lines: [`Offre choisie : ${PLANS[parsed.data.plan].name}`, `WhatsApp : +${parsed.data.whatsapp}`, `Compte : ${user.email}`],
+        path: `/admin/etablissements/${establishmentId}`,
+        tag: `restaurant-${establishmentId}`,
+      }),
+    );
+  }
   updateTag(pageTag(access.establishment.slug));
   redirect(`/app/${establishmentId}?bienvenue=1`);
 }
@@ -131,6 +159,10 @@ export async function saveAppearance(
   if (!access) return { message: READ_ONLY };
   const parsed = parseForm(appearanceSchema, formData);
   if ("state" in parsed) return parsed.state;
+  const { hiddenTemplates } = await getSettings();
+  if (parsed.data.template !== access.establishment.template && hiddenTemplates.includes(parsed.data.template)) {
+    return { message: "Ce modèle n'est plus proposé. Choisissez-en un autre." };
+  }
   await updateEstablishment(establishmentId, {
     template: parsed.data.template,
     accentColor: parsed.data.accentColor.toUpperCase(),
@@ -274,7 +306,7 @@ export async function changeMenu(establishmentId: string, change: MenuChange): P
 export async function addZone(establishmentId: string, _previous: FormState, formData: FormData): Promise<FormState> {
   const access = await editor(establishmentId, "tables.edit");
   if (!access) return { message: READ_ONLY };
-  if (!hasFeature(access.establishment.subscription, "tableQr", Date.now())) {
+  if (!hasFeature(access.establishment.subscription, "tableQr", Date.now(), await getCatalog())) {
     return { message: `Les QR Codes par table font partie de l'offre « ${PLANS.menu_orders.name} ».` };
   }
   const parsed = parseForm(zoneSchema, formData);
@@ -361,7 +393,7 @@ export async function addToTable(
   input: z.input<typeof staffOrderSchema>,
 ): Promise<ActionResult & { order?: Order; tab?: Tab }> {
   const access = await assertAccess(establishmentId, "orders.handle");
-  if (!hasFeature(access.establishment.subscription, "dineInOrders", Date.now())) {
+  if (!hasFeature(access.establishment.subscription, "dineInOrders", Date.now(), await getCatalog())) {
     return { ok: false, message: "La commande sur place n'est pas ouverte." };
   }
   const parsed = staffOrderSchema.safeParse(input);
@@ -414,17 +446,10 @@ export async function keepTable(establishmentId: string, id: string): Promise<Ac
 
 /* ——— Notifications ——— */
 
-const deviceSchema = z.object({
-  endpoint: z.string().max(1000).refine(isPushService),
-  p256dh: z.string().regex(/^[\w-]{80,100}$/),
-  auth: z.string().regex(/^[\w-]{16,32}$/),
-  label: z.string().trim().max(60),
-});
-
 /** Ce téléphone recevra les commandes en notification. Un message d'essai part aussitôt. */
 export async function addPushDevice(establishmentId: string, device: unknown): Promise<ActionResult> {
   const access = await assertAccess(establishmentId, "orders.handle");
-  const parsed = deviceSchema.safeParse(device);
+  const parsed = pushDeviceSchema.safeParse(device);
   if (!parsed.success || pushPublicKey() === null) return { ok: false, message: "Ce téléphone n'a pas pu être enregistré." };
   const entry = { ...parsed.data, userId: access.session.userId, createdAt: Date.now() };
   if (!(await saveDevice(establishmentId, entry))) return { ok: false, message: "Trop de téléphones sont déjà enregistrés." };
@@ -447,7 +472,7 @@ export async function invite(establishmentId: string, _previous: FormState, form
   if ("state" in parsed) return parsed.state;
 
   const { subscription } = access.establishment;
-  const plan = PLANS[subscription ? currentPlan(subscription) : "menu"];
+  const plan = (await getCatalog()).plans[subscription ? currentPlan(subscription) : "menu"];
   const [members, pending] = await Promise.all([listMembers(establishmentId), listInvitations(establishmentId)]);
   if (members.length + pending.length >= plan.maxMembers) {
     return { message: `L'offre « ${plan.name} » donne ${plan.maxMembers} accès. Retirez quelqu'un, ou changez d'offre.` };
@@ -494,10 +519,92 @@ export async function changePlan(establishmentId: string, plan: PlanId): Promise
   const access = await assertAccess(establishmentId, "billing.manage");
   const { subscription } = access.establishment;
   if (!subscription || !PLAN_IDS.includes(plan)) return { ok: false, message: "Offre inconnue." };
-  if (subscriptionState(subscription, Date.now()) !== "trial") {
+  if (subscriptionState(subscription, Date.now(), await getCatalog()) !== "trial") {
     return { ok: false, message: "Hors essai, l'offre change au prochain paiement : écrivez-nous." };
   }
   await setSubscription(establishmentId, { ...subscription, plan });
   publish(access);
   return { ok: true };
+}
+
+/** Le code promo saisi vaut-il quelque chose ? Le prix affiché en tient compte avant que le gérant paie. */
+export async function checkPromo(
+  establishmentId: string,
+  code: string,
+): Promise<{ code: string; percent: number } | { message: string }> {
+  const access = await assertAccess(establishmentId, "billing.manage");
+  // Deviner un code en essayant des milliers de mots ne mène nulle part.
+  if (!allow(`promo:${access.user.id}`, 15, 10 * 60_000)) return { message: "Trop d'essais. Réessayez dans dix minutes." };
+  const promo = await getPromo(String(code));
+  const problem = promoProblem(promo, Date.now());
+  return problem || !promo ? { message: PROMO_PROBLEMS[problem ?? "unknown"] } : { code: promo.id, percent: promo.percent };
+}
+
+/** « J'ai payé » : le gérant annonce son paiement. L'administration confirme, et l'abonnement est prolongé à ce moment-là. */
+export async function claimPayment(establishmentId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const access = await assertAccess(establishmentId, "billing.manage");
+  const parsed = parseForm(claimSchema, formData);
+  if ("state" in parsed) return parsed.state;
+  const { plan, months, method, reference } = parsed.data;
+
+  const promo = parsed.data.promo ? await getPromo(parsed.data.promo) : null;
+  if (parsed.data.promo) {
+    const problem = promoProblem(promo, Date.now());
+    if (problem) return { errors: { promo: PROMO_PROBLEMS[problem] }, values: { reference, promo: parsed.data.promo } };
+  }
+  // Le prix est calculé ici : ce qu'affiche l'écran du gérant ne compte pas.
+  const { total } = quote(await getCatalog(), plan, months, promo);
+  const { establishment, user } = access;
+  const claim = await createClaim({
+    establishmentId,
+    establishmentName: establishment.name,
+    userId: user.id,
+    plan,
+    months,
+    amount: total,
+    method,
+    reference,
+    promo: promo?.id ?? "",
+  });
+  if (!claim) return { message: "Vous avez déjà des paiements en attente de confirmation. Patientez un peu." };
+  after(() =>
+    tellFounder({
+      title: "Paiement à confirmer",
+      body: `${establishment.name} : ${formatPrice(total)}`,
+      lines: [
+        `Offre : ${PLANS[plan].name}, ${months} mois`,
+        `Moyen : ${METHOD_LABELS[method]}`,
+        `Référence : ${reference}`,
+        `Par : ${user.firstName} ${user.lastName}`,
+      ],
+      path: "/admin/paiements",
+      tag: `paiement-${claim.id}`,
+    }),
+  );
+  refresh();
+  return { ok: true, message: "Merci ! Nous vérifions le paiement, puis votre abonnement est prolongé. Vous le verrez ici." };
+}
+
+/* ——— Aide ——— */
+
+/** Une question à l'équipe de la plateforme. La réponse s'affiche au même endroit, et part par e-mail. */
+export async function askHelp(establishmentId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const access = await assertAccess(establishmentId, "page.edit");
+  const parsed = parseForm(helpSchema, formData);
+  if ("state" in parsed) return parsed.state;
+  const { establishment, user } = access;
+  const userName = `${user.firstName} ${user.lastName}`.trim();
+  const request = await createHelp({ establishmentId, establishmentName: establishment.name, userId: user.id, userName, ...parsed.data });
+  if (!request) return { message: "Vous avez déjà plusieurs questions sans réponse. Nous y répondons d'abord.", values: parsed.data };
+  after(() =>
+    tellFounder({
+      title: "Demande d'aide",
+      body: `${establishment.name} : ${request.subject}`,
+      lines: [`De : ${userName}`, ...request.text.split("\n").slice(0, 12)],
+      path: "/admin/messages",
+      tag: `aide-${request.id}`,
+    }),
+  );
+  refresh();
+  return { ok: true, message: "Votre question est partie. La réponse s'affichera ici, et vous la recevrez par e-mail." };
 }

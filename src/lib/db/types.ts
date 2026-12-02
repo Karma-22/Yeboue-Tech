@@ -25,6 +25,10 @@ export interface UserProfile {
   phone: string;
   establishmentIds: string[];
   createdAt: number;
+  /** Bloqué par l'administration : plus aucune page privée ne s'ouvre. */
+  blocked?: boolean;
+  /** Les connexions plus anciennes que cet instant sont fermées. */
+  sessionsFrom?: number;
 }
 
 export interface Subscription {
@@ -35,6 +39,10 @@ export interface Subscription {
   periodEndsAt: number | null;
   /** Coupure décidée à la main par l'administration. */
   suspended: boolean;
+  /** Inscrit avant l'ouverture officielle : son essai suit la date d'ouverture, si elle change. */
+  early?: boolean;
+  /** La période en cours a été offerte : elle ne compte pas dans l'argent attendu. */
+  offered?: boolean;
 }
 
 export interface Establishment {
@@ -66,6 +74,10 @@ export interface Establishment {
   subscription: Subscription | null;
   /** L'écran de la création guidée où le gérant s'est arrêté (2 à 4) ; `null` une fois terminée. */
   setupStep: number | null;
+  /** Un restaurant d'essai de l'administration : jamais compté, jamais montré aux moteurs de recherche. */
+  test?: boolean;
+  /** Mis à la corbeille par l'administration : sa page est hors ligne, et il peut être rétabli pendant 30 jours. */
+  deletedAt?: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -266,6 +278,149 @@ export interface Payment {
   reference: string;
   recordedBy: string;
   createdAt: number;
+  /** Le numéro du reçu : « YT-2026-0007 ». Absent : un paiement d'avant les reçus. */
+  number?: string;
+  /** Le prix sans remise, et ce qui a été retiré. */
+  listPrice?: number;
+  discount?: number;
+  promo?: string;
+  /** Jusqu'où ce paiement a mené l'abonnement. */
+  until?: number;
+  /** L'abonnement juste avant et juste après, pour pouvoir annuler une erreur de saisie. */
+  before?: Subscription;
+  after?: Subscription;
+  /** Annulé : la ligne reste, barrée, et ne compte plus dans les totaux. */
+  voidedAt?: number;
+  voidReason?: string;
+}
+
+/** « J'ai payé » : ce qu'un gérant annonce, en attendant que l'administration confirme. */
+export interface PaymentClaim {
+  id: string;
+  establishmentId: string;
+  establishmentName: string;
+  userId: string;
+  plan: PlanId;
+  months: number;
+  /** Ce qu'il devait payer, calculé par le serveur. */
+  amount: number;
+  method: Payment["method"];
+  reference: string;
+  promo: string;
+  status: "pending" | "accepted" | "refused";
+  reason: string;
+  createdAt: number;
+  closedAt: number | null;
+}
+
+/** Un code promo. Son identifiant est le code lui-même, en capitales. */
+export interface Promo {
+  id: string;
+  percent: number;
+  note: string;
+  maxUses: number;
+  uses: number;
+  endsAt: number | null;
+  active: boolean;
+  createdAt: number;
+}
+
+export const PROSPECT_STATUSES = ["new", "contacted", "interested", "meeting", "won", "lost"] as const;
+export type ProspectStatus = (typeof PROSPECT_STATUSES)[number];
+
+/** Un restaurant démarché. */
+export interface Prospect {
+  id: string;
+  name: string;
+  contact: string;
+  district: string;
+  /** `2250700000000`, ou vide. */
+  phone: string;
+  status: ProspectStatus;
+  note: string;
+  /** Le jour où le relancer, ou `null`. */
+  nextAt: number | null;
+  lastContactAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Une demande d'aide envoyée par un gérant depuis son tableau de bord. */
+export interface HelpRequest {
+  id: string;
+  establishmentId: string;
+  establishmentName: string;
+  userId: string;
+  userName: string;
+  subject: string;
+  text: string;
+  status: "open" | "answered" | "closed";
+  answer: string;
+  answeredAt: number | null;
+  createdAt: number;
+}
+
+/** Une annonce affichée dans les tableaux de bord. */
+export interface Announcement {
+  id: string;
+  text: string;
+  tone: "info" | "warning";
+  audience: "all" | "trial" | "paying" | PlanId;
+  startsAt: number;
+  /** `null` : jusqu'à ce qu'on la retire. */
+  endsAt: number | null;
+  /** Le nombre d'e-mails partis avec elle. */
+  mailed?: number;
+  createdAt: number;
+}
+
+/** Ce que seule l'administration sait d'un établissement : jamais envoyé à un gérant. */
+export interface AdminFile {
+  note: string;
+  tags: string[];
+  /** L'établissement créé pour un client, en attendant qu'il le reprenne. */
+  handover?: { code: string; name: string; phone: string; createdAt: number } | null;
+}
+
+/** Un appareil qui a prouvé, par le code reçu par e-mail, qu'il peut ouvrir l'administration. */
+export interface AdminDevice {
+  id: string;
+  userId: string;
+  label: string;
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+}
+
+/** Un collaborateur : il ouvre une partie de l'administration seulement. */
+export interface TeamMember {
+  userId: string;
+  email: string;
+  name: string;
+  role: "support" | "sales" | "accounting";
+  addedAt: number;
+}
+
+/** Une erreur vue par un visiteur ou par le serveur. Les mêmes se comptent ensemble. */
+export interface SiteError {
+  id: string;
+  message: string;
+  path: string;
+  side: "client" | "server";
+  count: number;
+  firstAt: number;
+  lastAt: number;
+}
+
+/** Les chiffres d'une journée, tous établissements réunis, hors restaurants de test. */
+export interface PlatformDay {
+  date: string;
+  scans: number;
+  orders: number;
+  revenue: number;
+  whatsappOrders: number;
+  /** Combien d'établissements ont reçu au moins un scan. */
+  active: number;
 }
 
 export interface AdminLog {
@@ -274,5 +429,9 @@ export interface AdminLog {
   action: string;
   targetId: string;
   details: string;
+  /** Ce qui valait avant, et ce qui vaut après, quand une valeur change. */
+  before?: string;
+  after?: string;
+  adminName?: string;
   createdAt: number;
 }

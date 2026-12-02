@@ -22,7 +22,13 @@ export type SubscriptionState =
 
 const DAY = 24 * 60 * 60 * 1000;
 
-export function subscriptionState(subscription: Subscription | null, now: number): SubscriptionState {
+/** Les délais après l'échéance. Ils se changent dans les réglages du site ; ceux-ci sont les valeurs de départ. */
+export interface Delays {
+  graceDays: number;
+  limitedDays: number;
+}
+
+export function subscriptionState(subscription: Subscription | null, now: number, delays: Delays = EXPIRY): SubscriptionState {
   if (!subscription) return "none";
   if (subscription.suspended) return "suspended";
 
@@ -33,8 +39,8 @@ export function subscriptionState(subscription: Subscription | null, now: number
   // Le délai court depuis la dernière chose qui a pris fin.
   const endedAt = subscription.periodEndsAt ?? subscription.trialEndsAt;
   const overdue = now - endedAt;
-  if (overdue < EXPIRY.graceDays * DAY) return "grace";
-  if (overdue < (EXPIRY.graceDays + EXPIRY.limitedDays) * DAY) return "limited";
+  if (overdue < delays.graceDays * DAY) return "grace";
+  if (overdue < (delays.graceDays + delays.limitedDays) * DAY) return "limited";
   return "offline";
 }
 
@@ -61,9 +67,9 @@ export function currentPlan(subscription: Subscription): PlanId {
  * La seule fonction qui dit si un établissement a droit à une fonction payante.
  * En mode limité, hors ligne ou suspendu, plus aucune n'est ouverte.
  */
-export function hasFeature(subscription: Subscription | null, feature: Feature, now: number): boolean {
+export function hasFeature(subscription: Subscription | null, feature: Feature, now: number, delays: Delays = EXPIRY): boolean {
   if (!subscription) return false;
-  const state = subscriptionState(subscription, now);
+  const state = subscriptionState(subscription, now, delays);
   if (state !== "trial" && state !== "active" && state !== "grace") return false;
   return PLANS[currentPlan(subscription)].features.includes(feature);
 }
@@ -74,9 +80,19 @@ export function daysLeft(subscription: Subscription, now: number): number {
   return Math.max(0, Math.ceil((end - now) / DAY));
 }
 
-/** L'abonnement posé à la fin de la création guidée : l'essai gratuit de l'offre choisie. */
-export function startTrial(plan: PlanId, now: number): Subscription {
-  return { plan, trialEndsAt: now + TRIAL.days * DAY, periodEndsAt: null, suspended: false };
+/**
+ * L'abonnement posé à la fin de la création guidée : l'essai gratuit de l'offre
+ * choisie. Avant l'ouverture officielle, les jours d'essai ne sont pas entamés :
+ * ils commencent ce jour-là, et l'essai suit la date si elle change (`early`).
+ */
+export function startTrial(
+  plan: PlanId,
+  now: number,
+  { trialDays = TRIAL.days, openingAt = null }: { trialDays?: number; openingAt?: number | null } = {},
+): Subscription {
+  const early = openingAt !== null && openingAt > now;
+  const start = early ? openingAt : now;
+  return { plan, trialEndsAt: start + trialDays * DAY, periodEndsAt: null, suspended: false, ...(early ? { early: true } : {}) };
 }
 
 /**
@@ -92,5 +108,5 @@ export function extendPeriod(
   const base = Math.max(now, subscription.periodEndsAt ?? 0, subscription.trialEndsAt);
   const end = new Date(base);
   end.setMonth(end.getMonth() + months);
-  return { ...subscription, plan, periodEndsAt: end.getTime(), suspended: false };
+  return { plan, trialEndsAt: subscription.trialEndsAt, periodEndsAt: end.getTime(), suspended: false };
 }

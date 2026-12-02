@@ -8,6 +8,7 @@ import {
   CreditCard,
   ExternalLink,
   House,
+  LifeBuoy,
   LogOut,
   Palette,
   QrCode,
@@ -16,12 +17,17 @@ import {
   Users,
 } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
+import { stopViewAs } from "@/app/app/view-as";
 import { LogoMark } from "@/components/brand/logo";
 import { PanelNav, type PanelNavItem } from "@/components/dashboard/panel-nav";
 import { site } from "@/config/site";
 import { can, ROLE_LABELS, type Action } from "@/lib/auth/permissions";
-import { requireAccess } from "@/lib/auth/session";
+import { requireAccess, viewedRole } from "@/lib/auth/session";
+import { currentAnnouncements } from "@/lib/admin/announcements";
 import { panelState, type PanelState } from "@/lib/billing/panel";
+import type { Establishment, Role } from "@/lib/db/types";
+import { getSettings } from "@/lib/settings/load";
+import { catalogOf, contactOf } from "@/lib/settings/types";
 import { cn } from "@/lib/utils/cn";
 
 /*
@@ -44,10 +50,11 @@ const ITEMS: (PanelNavItem & { needs?: Action })[] = [
   { path: "/statistiques", label: "Statistiques", icon: <ChartColumn aria-hidden="true" />, needs: "stats.view" },
   { path: "/equipe", label: "Équipe", icon: <Users aria-hidden="true" />, needs: "team.manage" },
   { path: "/abonnement", label: "Abonnement", icon: <CreditCard aria-hidden="true" />, needs: "billing.manage" },
+  { path: "/aide", label: "Aide", icon: <LifeBuoy aria-hidden="true" />, needs: "page.edit" },
 ];
 
 /** Le bandeau qui dit où en est l'abonnement, quand il y a quelque chose à savoir (ARCHITECTURE.md §8). */
-function StateBanner({ panel, href }: { panel: PanelState; href: string }) {
+function StateBanner({ panel, href, phone }: { panel: PanelState; href: string; phone: string }) {
   const days = `${panel.daysLeft} jour${panel.daysLeft > 1 ? "s" : ""}`;
   const messages: Partial<Record<PanelState["state"], [string, string]>> = {
     trial: ["bg-accent-soft text-accent-text", `Essai gratuit : encore ${days}.`],
@@ -57,7 +64,7 @@ function StateBanner({ panel, href }: { panel: PanelState; href: string }) {
       "Abonnement expiré : votre carte reste visible, mais la commande est coupée et vous ne pouvez plus rien modifier.",
     ],
     offline: ["bg-danger-soft text-danger-text", "Abonnement expiré : votre page n'est plus en ligne."],
-    suspended: ["bg-danger-soft text-danger-text", `Votre établissement est suspendu. Écrivez-nous au ${site.contact.phoneDisplay}.`],
+    suspended: ["bg-danger-soft text-danger-text", `Votre établissement est suspendu. Écrivez-nous au ${phone}.`],
   };
   const message = messages[panel.state];
   // Pendant l'essai, on ne le rappelle que la dernière semaine.
@@ -72,6 +79,33 @@ function StateBanner({ panel, href }: { panel: PanelState; href: string }) {
   );
 }
 
+/** Les bandeaux qui ne parlent pas de l'abonnement : corbeille, rôle essayé, travaux, annonces. */
+async function Notices({ establishment, panel, role }: { establishment: Establishment; panel: PanelState; role: Role | null }) {
+  const [settings, announcements] = await Promise.all([getSettings(), currentAnnouncements(panel)]);
+  const bar = "px-5 py-2.5 text-center text-sm font-semibold sm:px-8";
+  return (
+    <>
+      {(establishment.test || role) && (
+        <div className={cn(bar, "flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-fg text-surface")}>
+          <span>{role ? `Vous voyez ce que voit : ${ROLE_LABELS[role]}.` : "Restaurant de test."}</span>
+          <form action={stopViewAs.bind(null, establishment.id)}>
+            <button type="submit" className="underline underline-offset-4">
+              Revenir à l&apos;administration
+            </button>
+          </form>
+        </div>
+      )}
+      {establishment.deletedAt && <p className={cn(bar, "bg-danger-soft text-danger-text")}>Cet établissement est à la corbeille : sa page est hors ligne.</p>}
+      {settings.maintenance && <p className={cn(bar, "bg-warning-soft text-warning-text")}>{settings.maintenanceMessage}</p>}
+      {announcements.map((announcement) => (
+        <p key={announcement.id} className={cn(bar, announcement.tone === "warning" ? "bg-warning-soft text-warning-text" : "bg-accent-soft text-accent-text")}>
+          {announcement.text}
+        </p>
+      ))}
+    </>
+  );
+}
+
 /** Le cadre du tableau de bord d'un établissement : son menu, son état, puis la page demandée. */
 export default async function PanelLayout({ children, params }: LayoutProps<"/app/[estId]">) {
   const { estId } = await params;
@@ -79,6 +113,8 @@ export default async function PanelLayout({ children, params }: LayoutProps<"/ap
   // Tant que la création guidée n'est pas terminée, c'est elle qu'on affiche.
   if (establishment.subscription === null) redirect(`/app/${estId}/creation`);
 
+  const [settings, role] = await Promise.all([getSettings(), viewedRole(estId)]);
+  const panel = panelState(establishment, catalogOf(settings));
   const base = `/app/${estId}`;
   const items = ITEMS.filter((item) => !item.needs || can(member.role, item.needs)).map(({ path, label, icon }) => ({
     path,
@@ -135,7 +171,8 @@ export default async function PanelLayout({ children, params }: LayoutProps<"/ap
       </aside>
 
       <div className="min-w-0">
-        <StateBanner panel={panelState(establishment)} href={`${base}/abonnement`} />
+        <Notices establishment={establishment} panel={panel} role={role} />
+        <StateBanner panel={panel} href={`${base}/abonnement`} phone={contactOf(settings).display} />
         <main className="mx-auto w-full max-w-4xl px-5 py-8 sm:px-8 lg:py-10">{children}</main>
       </div>
     </div>

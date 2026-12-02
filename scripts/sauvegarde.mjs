@@ -34,7 +34,7 @@ loadBackupPassphrase();
 const quiet = process.env.CI === "true";
 
 /** Les collections laissées de côté. */
-const SKIPPED = new Set(["emailCodes", "system"]);
+const SKIPPED = new Set(["emailCodes", "system", "adminDevices", "siteErrors", "platformStats"]);
 /**
  * Les collections dont les documents ont des sous-collections (ARCHITECTURE.md §5).
  * Une nouvelle sous-collection rangée ailleurs que sous un établissement doit être ajoutée ici.
@@ -168,6 +168,8 @@ try {
   const stamp = header.date.slice(0, 16).replace(/[:T]/g, "-");
   const file = path.join(folder, `sauvegarde-${projectId}-${stamp}${EXTENSION}`);
   writeFileSync(file, seal(plain, passphrase()));
+  // « Santé du site » montre l'heure de la dernière sauvegarde. Si cette note échoue, la sauvegarde, elle, est faite.
+  await db.collection("system").doc("backup").set({ at: Date.now(), documents }).catch(() => undefined);
 
   // On relit tout de suite ce qu'on vient d'écrire : une sauvegarde qui ne s'ouvre pas ne sert à rien.
   const check = verify(file);

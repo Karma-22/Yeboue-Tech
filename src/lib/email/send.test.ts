@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendCodeEmail } from "./send";
 
+// Les réglages du site (le numéro à appeler) vivent dans le cache de Next.js, qui n'existe pas ici.
+vi.mock("@/lib/settings/load", async () => {
+  const { DEFAULT_SETTINGS } = await import("@/lib/settings/types");
+  return { getSettings: async () => DEFAULT_SETTINGS };
+});
+
 /** Remplace `fetch` : Brevo répond ce qu'on lui dit, et on garde la trace de chaque appel. */
 function fakeBrevo(status: number, answer: unknown) {
   const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(

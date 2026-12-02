@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormNotice } from "@/components/ui/form-notice";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { PLAN_IDS, PLANS, TRIAL, type PlanId } from "@/config/plans";
+import { PLAN_IDS, type Plan, type PlanId } from "@/config/plans";
 import { ROLE_HINTS, ROLE_LABELS } from "@/lib/auth/permissions";
 import type { Establishment, EstablishmentType, UserProfile } from "@/lib/db/types";
 import { cn } from "@/lib/utils/cn";
@@ -145,16 +145,26 @@ export function NewEstablishmentForm({ phone, siteHost }: { phone: string; siteH
 }
 
 /** Dernier écran de la création guidée : l'offre, le numéro, et l'essai démarre. Aucun paiement. */
-export function PlanStepForm({ establishmentId, whatsapp }: { establishmentId: string; whatsapp: string }) {
+export function PlanStepForm({
+  establishmentId,
+  whatsapp,
+  plans,
+  trialDays,
+}: {
+  establishmentId: string;
+  whatsapp: string;
+  plans: Record<PlanId, Plan>;
+  trialDays: number;
+}) {
   const [state, action, pending] = useActionState(startTrialAction.bind(null, establishmentId), EMPTY);
   const [plan, setPlan] = useState<PlanId>("menu_orders");
   return (
     <form action={action} className="grid gap-7" noValidate>
       <input type="hidden" name="plan" value={plan} />
-      <PlanCards value={plan} onChange={setPlan} />
+      <PlanCards plans={plans} value={plan} onChange={setPlan} />
       <Field
         label="Votre numéro WhatsApp"
-        hint={`Nous vous y écrirons avant la fin des ${TRIAL.days} jours. Rien à payer aujourd'hui.`}
+        hint={`Nous vous y écrirons avant la fin des ${trialDays} jours. Rien à payer aujourd'hui.`}
         error={state.errors?.whatsapp}
         className="max-w-sm"
       >
@@ -162,25 +172,34 @@ export function PlanStepForm({ establishmentId, whatsapp }: { establishmentId: s
       </Field>
       <FormNotice state={state} />
       <Button type="submit" size="lg" loading={pending} className="justify-self-start">
-        Démarrer mes {TRIAL.days} jours gratuits
+        Démarrer mes {trialDays} jours gratuits
       </Button>
     </form>
   );
 }
 
 const PLAN_LINES: Record<PlanId, string[]> = {
-  menu: ["Votre page, votre modèle, votre couleur", "QR Code général", "Commande à emporter par WhatsApp", "2 accès pour votre équipe"],
+  menu: ["Votre page, votre modèle, votre couleur", "QR Code général", "Commande à emporter par WhatsApp"],
   menu_orders: [
     "Tout ce que contient l'offre Menu",
     "Un QR Code par table",
     "Commande sur place, écran de commandes",
     "Avis des clients, chiffres de vente",
-    "10 accès pour votre équipe",
   ],
 };
 
-/** Les deux offres, à choisir d'un geste. Les prix viennent de la configuration, jamais d'ici. */
-export function PlanCards({ value, onChange, disabled }: { value: PlanId; onChange: (plan: PlanId) => void; disabled?: boolean }) {
+/** Les deux offres, à choisir d'un geste. Les prix et les accès viennent des réglages du site, jamais d'ici. */
+export function PlanCards({
+  plans,
+  value,
+  onChange,
+  disabled,
+}: {
+  plans: Record<PlanId, Plan>;
+  value: PlanId;
+  onChange: (plan: PlanId) => void;
+  disabled?: boolean;
+}) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {PLAN_IDS.map((id) => {
@@ -193,12 +212,12 @@ export function PlanCards({ value, onChange, disabled }: { value: PlanId; onChan
             onClick={() => onChange(id)}
             aria-pressed={selected}
             className={cn(
-              "rounded-lg border p-5 text-left transition-colors disabled:cursor-not-allowed",
+              "flex flex-col rounded-lg border p-5 text-left transition-colors disabled:cursor-not-allowed",
               selected ? "border-fg bg-surface-raised ring-1 ring-fg" : "border-line bg-surface-raised hover:border-line-strong",
             )}
           >
             <span className="flex items-center justify-between gap-3">
-              <span className="font-display text-lg font-bold">{PLANS[id].name}</span>
+              <span className="font-display text-lg font-bold">{plans[id].name}</span>
               <span
                 className={cn(
                   "grid size-6 place-items-center rounded-full border",
@@ -209,11 +228,11 @@ export function PlanCards({ value, onChange, disabled }: { value: PlanId; onChan
               </span>
             </span>
             <span className="mt-1 block">
-              <span className="font-display text-2xl font-bold tabular-nums">{formatPrice(PLANS[id].monthlyPrice)}</span>
+              <span className="font-display text-2xl font-bold tabular-nums">{formatPrice(plans[id].monthlyPrice)}</span>
               <span className="text-sm text-fg-muted"> / mois</span>
             </span>
             <ul className="mt-4 grid gap-1.5 text-sm text-fg-muted">
-              {PLAN_LINES[id].map((line) => (
+              {[...PLAN_LINES[id], `${plans[id].maxMembers} accès pour votre équipe`].map((line) => (
                 <li key={line} className="flex gap-2">
                   <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success-text" />
                   {line}

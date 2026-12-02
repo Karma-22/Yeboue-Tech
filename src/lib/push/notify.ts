@@ -2,7 +2,7 @@ import "server-only";
 
 import { site } from "@/config/site";
 import { isLockedError } from "@/lib/db/core";
-import { listDevices, removeDevice, type PushDevice } from "@/lib/db/push";
+import { listAdminPush, listDevices, removeAdminPush, removeDevice, type PushDevice } from "@/lib/db/push";
 import type { Order } from "@/lib/db/types";
 import { groupLines } from "@/lib/orders/tab";
 import { formatPrice } from "@/lib/utils/format";
@@ -31,7 +31,7 @@ interface StaffMessage {
   url: string;
 }
 
-async function deliver(establishmentId: string, devices: PushDevice[], message: StaffMessage): Promise<number> {
+async function deliver(devices: PushDevice[], message: StaffMessage, forget: (id: string) => Promise<void>): Promise<number> {
   const key = privateKey();
   if (!key) return 0;
   // Un lien vers le site : c'est ce qu'on donne aux services de notifications pour nous joindre.
@@ -40,7 +40,7 @@ async function deliver(establishmentId: string, devices: PushDevice[], message: 
     devices.map(async (device) => {
       const result = await push(device, message, { privateKey: key, subject });
       if (result === "gone") {
-        await removeDevice(establishmentId, device.id).catch((error) => {
+        await forget(device.id).catch((error) => {
           if (!isLockedError(error)) throw error;
         });
       }
@@ -69,12 +69,11 @@ export async function notifyStaff(order: Order, reason: "new" | "added" | "nudge
       nudge: `${order.tableLabel} attend toujours`,
       cancelled: `${order.tableLabel} a annulé`,
     }[reason];
-    await deliver(order.establishmentId, devices, {
-      title,
-      body: summary(order),
-      tag: `commande-${order.id}`,
-      url: `/app/${order.establishmentId}/commandes`,
-    });
+    await deliver(
+      devices,
+      { title, body: summary(order), tag: `commande-${order.id}`, url: `/app/${order.establishmentId}/commandes` },
+      (id) => removeDevice(order.establishmentId, id),
+    );
   } catch (error) {
     console.error("Notification non envoyée :", error instanceof Error ? error.message : error);
   }
@@ -82,11 +81,26 @@ export async function notifyStaff(order: Order, reason: "new" | "added" | "nudge
 
 /** L'essai que le personnel lance lui-même, pour vérifier que son téléphone sonne. */
 export async function notifyTest(establishmentId: string, device: PushDevice): Promise<boolean> {
-  const sent = await deliver(establishmentId, [device], {
-    title: "Tout marche",
-    body: "Vos commandes arriveront ici, même téléphone verrouillé.",
-    tag: "essai",
-    url: `/app/${establishmentId}/commandes`,
-  });
+  const sent = await deliver(
+    [device],
+    {
+      title: "Tout marche",
+      body: "Vos commandes arriveront ici, même téléphone verrouillé.",
+      tag: "essai",
+      url: `/app/${establishmentId}/commandes`,
+    },
+    (id) => removeDevice(establishmentId, id),
+  );
   return sent === 1;
+}
+
+/** Prévient les téléphones de l'administration. Rend le nombre de ceux qui l'ont reçu ; ne fait jamais échouer l'appelant. */
+export async function pushAdmin(message: StaffMessage): Promise<number> {
+  try {
+    if (!privateKey()) return 0;
+    return await deliver(await listAdminPush(), message, removeAdminPush);
+  } catch (error) {
+    console.error("Notification non envoyée :", error instanceof Error ? error.message : error);
+    return 0;
+  }
 }

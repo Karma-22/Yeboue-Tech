@@ -2,21 +2,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button";
-import { PLANS, TRIAL, type Plan } from "@/config/plans";
+import type { Plan } from "@/config/plans";
 import { SIGNUP_PATH } from "@/config/site";
 import type { Dictionary } from "@/i18n";
+import type { Catalog } from "@/lib/settings/types";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format";
 import photographer from "@/assets/photos/photographe.jpg";
 import setup from "@/assets/photos/installation.jpg";
 import { PricingMotion } from "./pricing-motion";
 
-/* Les prix et le nombre d'accès viennent de src/config/plans.ts ; les textes, des dictionnaires. */
+/* Les prix et le nombre d'accès viennent des réglages du site ; les textes, des dictionnaires. */
 
 /** Le prix de l'installation clé en main, en FCFA. */
 const SETUP_PRICE = 85_000;
 
-export function Pricing({ dict }: { dict: Dictionary }) {
+export function Pricing({ dict, catalog }: { dict: Dictionary; catalog: Catalog }) {
   const copy = dict.pricing;
   const signup = SIGNUP_PATH;
   const servicePhotos = [setup, photographer];
@@ -26,7 +27,7 @@ export function Pricing({ dict }: { dict: Dictionary }) {
     <div>
       <PricingMotion className="grid gap-8 pt-4 lg:grid-cols-2 lg:gap-10">
         <Ticket
-          plan={PLANS.menu}
+          plan={catalog.plans.menu}
           summary={copy.plans.menu.summary}
           points={copy.plans.menu.points}
           copy={copy}
@@ -34,7 +35,7 @@ export function Pricing({ dict }: { dict: Dictionary }) {
           className="lg:-rotate-1"
         />
         <Ticket
-          plan={PLANS.menu_orders}
+          plan={catalog.plans.menu_orders}
           summary={copy.plans.menu_orders.summary}
           points={copy.plans.menu_orders.points}
           lead={copy.includedLead}
@@ -46,7 +47,7 @@ export function Pricing({ dict }: { dict: Dictionary }) {
       </PricingMotion>
 
       <p data-reveal className="mt-10 text-fg-muted">
-        {copy.trial.replace("{days}", String(TRIAL.days))}
+        {copy.trial.replace("{days}", String(catalog.trialDays))}
       </p>
 
       <div className="mt-20">

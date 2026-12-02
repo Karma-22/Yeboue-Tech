@@ -8,6 +8,7 @@ import { site } from "@/config/site";
 import { ROLE_HINTS, ROLE_LABELS } from "@/lib/auth/permissions";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState } from "@/lib/billing/panel";
+import { getCatalog } from "@/lib/settings/load";
 import { listInvitations } from "@/lib/db/admin";
 import { listMembers } from "@/lib/db/establishments";
 
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Équipe" };
 export default async function TeamPage({ params }: PageProps<"/app/[estId]/equipe">) {
   const { estId } = await params;
   const { establishment } = await requireAccess(estId, "team.manage");
-  const panel = panelState(establishment);
+  const panel = panelState(establishment, await getCatalog());
   const [members, invitations] = await Promise.all([listMembers(estId), listInvitations(estId)]);
 
 

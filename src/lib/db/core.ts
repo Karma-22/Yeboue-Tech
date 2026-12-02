@@ -72,6 +72,10 @@ export function pageTag(slug: string): string {
   return `page:${slug}`;
 }
 
+/** Les étiquettes de cache des réglages du site et des annonces. */
+export const SETTINGS_TAG = "site-settings";
+export const ANNOUNCEMENTS_TAG = "announcements";
+
 /** Aujourd'hui à Abidjan (UTC, sans heure d'été), au format `aaaa-mm-jj`. */
 export function dayKey(timestamp: number): string {
   return new Date(timestamp).toISOString().slice(0, 10);

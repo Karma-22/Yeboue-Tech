@@ -24,7 +24,19 @@ export interface Email {
   action?: { label: string; url: string };
   /** La phrase de fin, en petit. */
   outro: string;
+  /** La ligne sous le cadre, quand ce n'est pas la réponse à une demande. */
+  footnote?: string;
+  /** Des lignes à lire une par une : « Nom : Awa Koné ». */
+  lines?: string[];
 }
+
+/** Le numéro à appeler : celui des réglages du site. */
+export interface EmailContact {
+  whatsapp: string;
+  display: string;
+}
+
+const CONTACT: EmailContact = { whatsapp: site.contact.whatsapp, display: site.contact.phoneDisplay };
 
 // Les couleurs de la charte (Yeboue-Tech-charte/charte.md).
 const INK = "#14213D";
@@ -64,9 +76,12 @@ function button(action: NonNullable<Email["action"]>): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 8px;"><tr><td style="border-radius:12px;background:${EMBER};"><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:15px 28px;font:700 16px ${SANS};color:${INK};text-decoration:none;border-radius:12px;">${escapeHtml(action.label)}</a></td></tr></table>`;
 }
 
-export function renderEmail(email: Email): { html: string; text: string } {
+export function renderEmail(email: Email, contact: EmailContact = CONTACT): { html: string; text: string } {
   const host = new URL(site.url).host;
-  const whatsapp = `https://wa.me/${site.contact.whatsapp}`;
+  const whatsapp = `https://wa.me/${contact.whatsapp}`;
+  const footnote = email.footnote ?? `Cet e-mail fait suite à une demande faite sur ${host} avec votre adresse.`;
+  // Un texte de plusieurs lignes garde ses retours à la ligne.
+  const paragraph = (value: string) => escapeHtml(value).replace(/\n/g, "<br>");
   const preheader = escapeHtml(email.preheader ?? email.intro);
 
   const html = `<!doctype html>
@@ -98,13 +113,13 @@ body{margin:0;padding:0;}
 </td></tr>
 <tr><td class="yt-pad" style="padding:28px 36px 0;">
 <h1 style="margin:0 0 12px;font:700 26px/1.25 ${DISPLAY};letter-spacing:-0.01em;color:${INK};">${escapeHtml(email.title)}</h1>
-<p style="margin:0;font:16px/1.6 ${SANS};color:${INK};">${escapeHtml(email.intro)}</p>
-${email.code ? codeBoxes(email.code) : ""}${email.action ? button(email.action) : ""}
+<p style="margin:0;font:16px/1.6 ${SANS};color:${INK};">${paragraph(email.intro)}</p>
+${email.lines ? `<p style="margin:18px 0 0;padding:16px 18px;background:${IVORY};border-radius:12px;font:15px/1.7 ${SANS};color:${INK};">${email.lines.map(escapeHtml).join("<br>")}</p>\n` : ""}${email.code ? codeBoxes(email.code) : ""}${email.action ? button(email.action) : ""}
 <p style="margin:20px 0 0;font:14px/1.6 ${SANS};color:${MUTED};">${escapeHtml(email.outro)}</p>
 </td></tr>
 <tr><td class="yt-pad" style="padding:28px 36px 0;"><div style="height:1px;line-height:1px;font-size:1px;background:${LINE};">&nbsp;</div></td></tr>
 <tr><td class="yt-pad" style="padding:18px 36px 28px;font:14px/1.6 ${SANS};color:${MUTED};">
-Une question ? Écrivez-nous sur WhatsApp au <a href="${whatsapp}" style="color:${INK};font-weight:700;text-decoration:underline;">${escapeHtml(site.contact.phoneDisplay)}</a>.
+Une question ? Écrivez-nous sur WhatsApp au <a href="${whatsapp}" style="color:${INK};font-weight:700;text-decoration:underline;">${escapeHtml(contact.display)}</a>.
 </td></tr>
 <tr><td class="yt-pad" style="background:${INK};border-radius:0 0 23px 23px;padding:26px 36px;">
 <p style="margin:0;font:700 18px/1.2 ${DISPLAY};color:${IVORY};">${escapeHtml(site.name)}</p>
@@ -112,7 +127,7 @@ Une question ? Écrivez-nous sur WhatsApp au <a href="${whatsapp}" style="color:
 <p style="margin:14px 0 0;font:13px/1.5 ${SANS};"><a href="${site.url}" style="color:${IVORY};text-decoration:underline;">${escapeHtml(host)}</a><span style="color:${ON_INK_MUTED};"> · ${escapeHtml(site.contact.city)}, Côte d'Ivoire</span></p>
 </td></tr>
 </table>
-<p style="margin:18px 0 0;font:12px/1.6 ${SANS};color:${MUTED};text-align:center;">Cet e-mail fait suite à une demande faite sur ${escapeHtml(host)} avec votre adresse.</p>
+<p style="margin:18px 0 0;font:12px/1.6 ${SANS};color:${MUTED};text-align:center;">${escapeHtml(footnote)}</p>
 </td></tr>
 </table>
 </body>
@@ -121,18 +136,30 @@ Une question ? Écrivez-nous sur WhatsApp au <a href="${whatsapp}" style="color:
   const text = [
     email.title,
     email.intro,
+    email.lines?.join("\n"),
     email.code,
     email.action?.url,
     email.outro,
-    `${site.name} · ${site.url} · WhatsApp ${site.contact.phoneDisplay}`,
+    `${site.name} · ${site.url} · WhatsApp ${contact.display}`,
   ]
     .filter(Boolean)
     .join("\n\n");
   return { html, text };
 }
 
-/** L'e-mail du code à 6 chiffres : vérifier l'adresse, ou changer de mot de passe. */
-export function codeEmail(to: string, code: string, purpose: "verify" | "reset"): Email {
+/** L'e-mail du code à 6 chiffres : vérifier l'adresse, changer de mot de passe, ou ouvrir l'administration. */
+export function codeEmail(to: string, code: string, purpose: "verify" | "reset" | "admin"): Email {
+  if (purpose === "admin") {
+    return {
+      to,
+      subject: `${code} : votre code d'administration`,
+      title: "Ouvrir l'administration",
+      preheader: `Votre code : ${code}. Il est valable 10 minutes.`,
+      intro: "Quelqu'un vient de se connecter à l'administration avec votre mot de passe, depuis un appareil que nous ne connaissons pas. Si c'est vous, saisissez ce code :",
+      code,
+      outro: "Si ce n'est pas vous, ne donnez ce code à personne et changez votre mot de passe tout de suite : quelqu'un le connaît.",
+    };
+  }
   return purpose === "verify"
     ? {
         to,

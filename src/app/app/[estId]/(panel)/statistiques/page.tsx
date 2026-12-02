@@ -5,6 +5,7 @@ import { PageHeader, Section, StatTile } from "@/components/dashboard/page-heade
 import { PLANS } from "@/config/plans";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState } from "@/lib/billing/panel";
+import { getCatalog } from "@/lib/settings/load";
 import { getStats, listReviews } from "@/lib/db/orders";
 import type { DayStats } from "@/lib/db/types";
 import { cn } from "@/lib/utils/cn";
@@ -23,7 +24,7 @@ const toPoints = (stats: DayStats[], key: "scans" | "revenue") =>
 export default async function StatsPage({ params }: PageProps<"/app/[estId]/statistiques">) {
   const { estId } = await params;
   const { establishment } = await requireAccess(estId, "stats.view");
-  const panel = panelState(establishment);
+  const panel = panelState(establishment, await getCatalog());
   const [stats, reviews] = await Promise.all([
     getStats(estId, DAYS),
     panel.features.reviews ? listReviews(estId, 20) : Promise.resolve([]),

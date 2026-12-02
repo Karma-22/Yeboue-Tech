@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { can } from "@/lib/auth/permissions";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState } from "@/lib/billing/panel";
+import { getCatalog } from "@/lib/settings/load";
 import { getMenu } from "@/lib/db/menu";
 
 export const metadata: Metadata = { title: "Carte" };
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Carte" };
 export default async function MenuPage({ params }: PageProps<"/app/[estId]/menu">) {
   const { estId } = await params;
   const { establishment, member } = await requireAccess(estId, "items.toggle");
-  const { editable } = panelState(establishment);
+  const { editable } = panelState(establishment, await getCatalog());
   const canEdit = editable && can(member.role, "menu.edit");
   const service = establishment.type === "hotel" || establishment.type === "residence";
 

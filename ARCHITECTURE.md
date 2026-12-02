@@ -99,6 +99,10 @@ Une inscription par Google saute cette étape : Google a déjà vérifié l'adre
 - C'est un compte personnel ordinaire qui porte une marque spéciale (`superAdmin`) posée **à la main, par un script**, jamais depuis l'interface.
 - Cette marque est inscrite dans le jeton de connexion (« custom claim » Firebase) et vérifiée côté serveur à chaque requête vers `/admin`.
 - Aucune page ne permet de se l'attribuer.
+- **Chaque page, action et fichier de `/admin` appelle `requireAdmin(droit)` avant de lire quoi que ce soit** : Next.js calcule la page en même temps que son cadre, donc un contrôle posé dans le cadre seul laisse partir les données avec la redirection (faille trouvée et corrigée le 1er décembre 2026, REPONSES.md O.1). `src/lib/auth/pages.test.ts` refuse toute page privée ou action qui l'oublie.
+- **Trois contrôles à chaque demande** (`src/lib/auth/admin.ts`) : le compte porte la marque *maintenant* (relue sur le compte, donc un droit retiré cesse tout de suite) ; l'appareil a été reconnu par un **code reçu par e-mail** (cookie `admin-appareil`, 30 jours, dont la base ne garde que l'empreinte) ; la connexion a **moins de 12 heures**. Sinon : `/acces-admin`, qui redemande le mot de passe ou envoie un code. Chaque nouvel appareil est annoncé par e-mail et inscrit au journal. Si l'e-mail ne part pas : `npm run admin -- adresse --prod --code` donne un code de secours.
+- **Collaborateurs** : une marque `adminRole` (`support`, `sales`, `accounting`) n'ouvre qu'une partie. Qui ouvre quoi est dans `src/lib/auth/admin-roles.ts` (pur, testé). Le fondateur l'attribue depuis `/admin/securite` ; la marque `superAdmin`, elle, ne vient que du script.
+- **« Entrer comme »** : le cookie `voir-comme` (établissement et rôle) montre un tableau de bord exactement comme un membre de l'équipe. Il n'a d'effet que si `getAdmin()` répond.
 
 ### 3.3 La session
 1. Le navigateur se connecte auprès de Firebase Auth et reçoit un jeton.
@@ -151,17 +155,28 @@ Pour l'instant, la page d'accueil réunit tout : ses sections se rejoignent par 
 | `/app/{id}/informations` | Nom, adresse, horaires, contacts |
 | `/app/{id}/statistiques` | Chiffres |
 | `/app/{id}/equipe` | Membres et invitations |
-| `/app/{id}/abonnement` | Offre, échéance, historique des paiements |
+| `/app/{id}/abonnement` | Offre, échéance, « J'ai payé », reçus |
+| `/app/{id}/aide` | Poser une question à l'équipe, lire la réponse |
 
 ### Administration (super-administrateur)
 | Adresse | Contenu |
 |---|---|
-| `/admin` | Vue d'ensemble : inscrits, essais en cours, échéances proches, revenus |
-| `/admin/etablissements` | Liste, recherche, filtres |
-| `/admin/etablissements/{id}` | Fiche : activer une période, changer d'offre, suspendre, ouvrir le tableau de bord du gérant |
-| `/admin/paiements` | Enregistrer et consulter les paiements |
-| `/admin/comptes` | Comptes utilisateurs |
+| `/acces-admin` | La porte : le code reçu par e-mail, ou le mot de passe après 12 heures |
+| `/admin` | Aujourd'hui : à faire, commandes en direct, à relancer, état du site |
+| `/admin/test`, `/admin/test/{id}` | Mode test : de vrais restaurants d'essai |
+| `/admin/etablissements` | Liste, recherche, étiquettes, corbeille, tableur |
+| `/admin/etablissements/nouveau` | Préparer un restaurant pour un client |
+| `/admin/etablissements/{id}` | Fiche : abonnement, mois offerts, adresse, propriétaire, notes, corbeille, « entrer comme » |
+| `/admin/comptes`, `/admin/comptes/{id}` | Comptes : dépanner, fermer les connexions, bloquer, effacer, remettre ses données |
+| `/admin/paiements` | Paiements annoncés à confirmer, retards, reçus, annulation, codes promo, tableur |
+| `/admin/prospects` | Les restaurants démarchés |
+| `/admin/messages` | Demandes d'aide, annonces |
+| `/admin/statistiques` | Inscriptions, entonnoir, scans, commandes, modèles, quartiers |
+| `/admin/modeles` | Proposer ou cacher un modèle |
+| `/admin/reglages` | Ouverture, inscriptions, prix, délais, numéros, travaux |
+| `/admin/sante` | E-mails, base, photos, notifications, sauvegarde, alarme, erreurs, verrou d'urgence |
 | `/admin/journal` | Historique de toutes les actions d'administration |
+| `/admin/securite` | Les appareils et les collaborateurs |
 
 ### Pages d'établissement (public)
 | Adresse | Contenu |
@@ -171,6 +186,13 @@ Pour l'instant, la page d'accueil réunit tout : ses sections se rejoignent par 
 | `/{slug}/commande/{id}` | Suivi de l'addition d'une table (ou d'une commande seule, pour celles d'avant les additions) |
 | `/api/table` | Le panier de la table : rejoindre, choisir, envoyer. Une adresse fixe plutôt qu'une « action » de Next.js : un téléphone resté ouvert pendant une mise en ligne continue de marcher |
 | `/apercu/{modèle}` | Un modèle de page, avec un établissement d'exemple ; la couleur se change dans le bandeau |
+
+### Autres adresses
+| Adresse | Contenu |
+|---|---|
+| `/recu/{id}` | Le reçu d'un paiement, à montrer ou à imprimer. Son identifiant ne se devine pas ; il ne montre ni téléphone, ni e-mail |
+| `/acces/{code}` | Le lien d'invitation, quand les inscriptions sont sur invitation |
+| `/api/erreur` | Une page a planté sur un téléphone : on le note, sans rien de personnel |
 
 ### Page interne
 | Adresse | Contenu |
@@ -200,6 +222,18 @@ slugs/{slug}
 invitations/{code}
 emailCodes/{userId}
 payments/{paymentId}
+paymentClaims/{claimId}
+promos/{CODE}
+prospects/{prospectId}
+helpRequests/{requestId}
+announcements/{announcementId}
+settings/site, settings/counters, settings/founder
+adminFiles/{estId}
+adminTeam/{userId}
+adminDevices/{empreinte}
+adminPush/{deviceId}
+platformStats/{yyyy-mm-dd}
+siteErrors/{empreinte}
 adminLogs/{logId}
 ```
 
@@ -304,7 +338,20 @@ Un appareil du personnel qui reçoit les notifications : `userId`, `endpoint`, `
 `establishmentId`, `amount`, `plan`, `months`, `method` (`wave`, `orange`, `mtn`, `moov`, `cash`, `geniuspay`), `reference`, `recordedBy`, `createdAt`.
 
 ### `adminLogs/{logId}`
-`adminId`, `action`, `targetId`, `details`, `createdAt`.
+`adminId`, `adminName`, `action`, `targetId`, `details`, `before`, `after`, `createdAt`.
+
+### Ce qui sert à l'administration
+| Collection | Contenu |
+|---|---|
+| `paymentClaims` | « J'ai payé » : offre, durée, montant **calculé par le serveur**, moyen, référence, code promo, `status` |
+| `payments` | En plus : `number` (le reçu, « YT-2026-0007 »), `listPrice`, `discount`, `promo`, `until`, `before` et `after` (l'abonnement, pour pouvoir annuler), `voidedAt`, `voidReason` |
+| `settings/site` | Les réglages (section 7 bis). `counters` : le rang des reçus. `founder` : à qui écrire |
+| `adminFiles` | Notes, étiquettes et lien de reprise d'un établissement. À part, parce que l'établissement, lui, part chez le gérant |
+| `platformStats` | Une journée finie, tous établissements réunis : additionnée une fois, gardée |
+| `siteErrors` | Une erreur et son nombre de fois. Les adresses, les numéros et les codes en sont retirés |
+| `adminDevices`, `siteErrors`, `platformStats` | Pas sauvegardés : ils se refont tout seuls |
+
+Sur `establishments` : `test` (restaurant d'essai : jamais compté, `noindex`) et `deletedAt` (corbeille). Sur `subscription` : `early` (inscrit avant l'ouverture) et `offered` (période offerte). Sur `users` : `blocked` et `sessionsFrom` (les connexions plus anciennes sont fermées).
 
 ---
 
@@ -384,21 +431,27 @@ Aucune commande n'est enregistrée. Le panier est transformé en texte, et le cl
 
 ### 6.9 Payer et renouveler (phase manuelle)
 1. `/app/{id}/abonnement` affiche l'offre, l'échéance, les prix et les instructions : numéro Wave / Orange Money et référence à indiquer.
-2. Le gérant paie et touche « J'ai payé », ce qui t'alerte.
-3. Dans `/admin/paiements`, tu enregistres le paiement : établissement, offre, durée, montant, référence.
-4. Le serveur prolonge la période, crée le document `payments` et une ligne dans `adminLogs`.
+2. Le gérant choisit l'offre et la durée, voit le prix exact (remise et code promo compris) et le numéro où l'envoyer, paie, puis touche « J'ai payé » avec la référence. Cela crée un `paymentClaims` et te prévient.
+3. Dans `/admin/paiements`, tu confirmes ou tu refuses avec une raison, qu'il lit dans son espace. Tu peux aussi enregistrer un paiement toi-même depuis la fiche.
+4. En **une seule transaction** (`payEstablishment`) : le paiement reçoit son numéro, l'abonnement **relu à cet instant** est prolongé, l'annonce est fermée, le code promo est compté. Deux confirmations au même instant n'encaissent qu'une fois. Le reçu part par e-mail.
+5. Une erreur se **barre**, elle ne s'efface pas. Si l'abonnement n'a pas bougé depuis, il revient où il était.
 
 ### 6.10 Ton travail quotidien dans l'administration
 - Voir les essais qui se terminent et les abonnements qui expirent dans les 5 jours, avec un bouton qui ouvre WhatsApp sur un message de rappel prérempli.
 - Enregistrer les paiements.
 - Suspendre ou réactiver un établissement.
 - Ouvrir le tableau de bord d'un gérant pour l'aider, chaque ouverture étant inscrite au journal.
+- **Préparer un restaurant pour un client**, puis le lui remettre par `/invitation/{code}` (rôle `owner`, 30 jours, une fois) : il crée son compte avec son propre mot de passe, devient propriétaire, et ses jours d'essai commencent.
+- **Effacer** : `src/lib/db/purge.ts` refuse tout ce qui n'est ni un restaurant de test, ni un établissement resté 30 jours à la corbeille. Un effacement voulu passe par `expectDrop()`, pour que l'alarme ne le prenne pas pour une attaque.
+
+### 6.11 Le mode test
+De **vrais** établissements, sur le vrai site et la vraie base, marqués `test`. Leur adresse commence par « essai- ». Dix au plus. On y change le modèle et l'état de l'abonnement d'une touche (`src/lib/billing/test-states.ts`), on y envoie des commandes par le même chemin qu'un téléphone (`joinTab`, `sendTab`, `notifyStaff`), on les remet à zéro, on les efface. Aucune de ces actions ne marche sur un vrai client : c'est la base qui refuse.
 
 ---
 
 ## 7. Les offres
 
-Les offres sont décrites dans **un seul fichier de configuration**. Changer un prix ou une limite ne demande de toucher à rien d'autre.
+Les offres sont décrites dans **un seul fichier de configuration**, `src/config/plans.ts`. Leurs prix, leurs accès et les délais s'y trouvent comme **valeurs de départ** ; le fondateur les change dans `/admin/reglages` (section 7 bis).
 
 | | Menu | Menu + Commande |
 |---|:-:|:-:|
@@ -417,6 +470,15 @@ Les offres sont décrites dans **un seul fichier de configuration**. Changer un 
 Durées : 1, 3, 6 ou 12 mois, avec remise croissante **(taux à fixer)**.
 
 Partout dans le code, une seule fonction répond à la question « cet établissement a-t-il droit à cette fonction ? ». Aucune page ne teste elle-même le nom de l'offre.
+
+Le prix à payer se calcule dans `src/lib/billing/quote.ts` (pur, testé) : la remise de la durée d'abord, le code promo ensuite, arrondi au multiple de 5 F inférieur. L'écran du gérant et le serveur utilisent la même fonction ; c'est le serveur qui décide.
+
+### 7 bis. Les réglages du site
+`src/lib/settings/types.ts` dit leur forme et leurs valeurs de départ ; `src/lib/settings/load.ts` les lit. Ils sont **en cache** (étiquette `SETTINGS_TAG`) : les lire ne coûte rien à la page d'un restaurant. Relus champ par champ, une valeur abîmée laisse la place à celle de départ ; si la base ne répond pas, le site continue avec elles. Les règles d'abonnement restent pures : elles reçoivent les délais en paramètre (`Delays`), les pages leur passent `await getCatalog()`.
+
+- **Ouverture** : avant `openingAt`, un essai ne commence que ce jour-là (`early`) ; si la date change, `moveEarlyTrials` les déplace.
+- **Inscriptions** : ouvertes, sur invitation (`/acces/{code}`), fermées. Rejoindre une équipe ou reprendre un restaurant préparé reste toujours possible.
+- **En travaux** : `editor()` refuse les modifications des gérants. Les cartes et les commandes continuent.
 
 ---
 

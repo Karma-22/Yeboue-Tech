@@ -5,6 +5,7 @@ import type { PublicPage } from "@/lib/db/public";
 import type { Table } from "@/lib/db/types";
 import { tableRef } from "@/lib/orders/table-code";
 import { publicView } from "@/lib/public/view";
+import { getCatalog } from "@/lib/settings/load";
 import { parseTheme } from "@/lib/theme/schema";
 import { toTemplateData } from "@/templates/data";
 import { TemplatePage } from "@/templates/page";
@@ -41,9 +42,9 @@ interface EstablishmentViewProps {
 }
 
 /** La page d'un établissement telle que la voient ses clients : son modèle, sa couleur, et la bonne façon de commander. */
-export function EstablishmentView({ page, table, lang }: EstablishmentViewProps) {
+export async function EstablishmentView({ page, table, lang }: EstablishmentViewProps) {
   const { establishment } = page;
-  const view = publicView(establishment, table !== null);
+  const view = publicView(establishment, table !== null, await getCatalog());
   if (!view.online) return <Unavailable name={establishment.name} />;
 
   const english = lang === "en" && establishment.english;

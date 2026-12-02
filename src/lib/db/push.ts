@@ -39,6 +39,27 @@ export async function removeDevice(establishmentId: string, id: string): Promise
   await devices(establishmentId).doc(id).delete();
 }
 
+/* ——— Les appareils de l'administration : inscriptions, paiements annoncés, demandes d'aide. ——— */
+
+const adminPush = () => db().collection("adminPush");
+
+export async function saveAdminPush(device: Omit<PushDevice, "id">): Promise<boolean> {
+  await assertWritable();
+  const ref = adminPush().doc(deviceId(device.endpoint));
+  if (!(await ref.get()).exists && (await adminPush().count().get()).data().count >= MAX_DEVICES) return false;
+  await ref.set(device);
+  return true;
+}
+
+export async function listAdminPush(): Promise<PushDevice[]> {
+  return many<Omit<PushDevice, "id">>(await adminPush().limit(MAX_DEVICES).get());
+}
+
+export async function removeAdminPush(id: string): Promise<void> {
+  await assertWritable();
+  await adminPush().doc(id).delete();
+}
+
 /** Quelqu'un quitte l'équipe : ses téléphones ne reçoivent plus rien. */
 export async function removeDevicesOf(establishmentId: string, userId: string): Promise<void> {
   await assertWritable();

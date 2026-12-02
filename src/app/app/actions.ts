@@ -7,6 +7,7 @@ import { pageTag } from "@/lib/db/core";
 import { createEstablishment, isSlugFree, SlugTakenError } from "@/lib/db/establishments";
 import type { Establishment } from "@/lib/db/types";
 import { updateUser } from "@/lib/db/users";
+import { getSettings } from "@/lib/settings/load";
 import { slugCandidates } from "@/lib/utils/slug";
 import { newEstablishmentSchema, parseForm, profileSchema, type FormState } from "@/lib/validation/forms";
 
@@ -28,6 +29,8 @@ export async function createEstablishmentAction(_previous: FormState, formData: 
   const { user } = await requireUser();
   const parsed = parseForm(newEstablishmentSchema, formData);
   if ("state" in parsed) return parsed.state;
+  const { maintenance, maintenanceMessage } = await getSettings();
+  if (maintenance) return { message: maintenanceMessage };
   const values = Object.fromEntries([...formData.entries()].filter(([, value]) => typeof value === "string")) as Record<string, string>;
 
   if (user.establishmentIds.length >= MAX_ESTABLISHMENTS) {

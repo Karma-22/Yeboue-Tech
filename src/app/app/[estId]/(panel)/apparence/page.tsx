@@ -3,6 +3,8 @@ import { AppearanceEditor } from "@/components/dashboard/appearance-editor";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState } from "@/lib/billing/panel";
+import { getSettings } from "@/lib/settings/load";
+import { catalogOf } from "@/lib/settings/types";
 import { parseTheme } from "@/lib/theme/schema";
 
 export const metadata: Metadata = { title: "Apparence" };
@@ -10,7 +12,8 @@ export const metadata: Metadata = { title: "Apparence" };
 export default async function AppearancePage({ params }: PageProps<"/app/[estId]/apparence">) {
   const { estId } = await params;
   const { establishment } = await requireAccess(estId, "page.edit");
-  const { editable } = panelState(establishment);
+  const settings = await getSettings();
+  const { editable } = panelState(establishment, catalogOf(settings));
 
   return (
     <>
@@ -25,6 +28,7 @@ export default async function AppearancePage({ params }: PageProps<"/app/[estId]
           logoUrl={establishment.logoUrl}
           coverUrl={establishment.coverUrl}
           submitLabel="Enregistrer"
+          hiddenTemplates={settings.hiddenTemplates}
         />
       ) : (
         <p className="rounded-md bg-surface-sunken px-4 py-3 text-fg-muted">

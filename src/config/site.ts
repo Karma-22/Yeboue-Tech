@@ -25,8 +25,8 @@ export const site = {
 export const SIGNUP_PATH = "/inscription";
 
 /** Lien qui ouvre WhatsApp sur le numéro de Yéboué Tech, avec un message déjà écrit : pour nous contacter. */
-export function whatsappUrl(message: string): string {
-  return `https://wa.me/${site.contact.whatsapp}?text=${encodeURIComponent(message)}`;
+export function whatsappUrl(message: string, number: string = site.contact.whatsapp): string {
+  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
 

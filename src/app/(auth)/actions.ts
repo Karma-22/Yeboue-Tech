@@ -1,17 +1,23 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { signupNews, tellFounder } from "@/lib/admin/notify";
 import { checkCode, issueCode, RESEND_DELAY_MS } from "@/lib/auth/codes";
 import { checkGoogleToken, ensureGoogleProfile } from "@/lib/auth/google";
 import { isBadCredentials, signInAs, signInWithPassword } from "@/lib/auth/identity";
 import { endSession, getSession, startSession } from "@/lib/auth/session";
-import { PLANS } from "@/config/plans";
 import { getInvitation, markInvitationUsed } from "@/lib/db/admin";
-import { addMember, getEstablishment, listMembers } from "@/lib/db/establishments";
+import { pageTag } from "@/lib/db/core";
+import { addMember, getEstablishment, listMembers, setSubscription, transferOwnership } from "@/lib/db/establishments";
+import { saveAdminFile } from "@/lib/db/platform";
 import { createUser, getUser } from "@/lib/db/users";
 import { sendCodeEmail } from "@/lib/email/send";
 import { adminAuth } from "@/lib/firebase/admin";
+import { startTrial } from "@/lib/billing/subscription";
+import { getCatalog, getSettings } from "@/lib/settings/load";
 import {
   codeSchema,
   parseForm,
@@ -24,6 +30,27 @@ import {
 
 /** Nom du cookie qui retient une invitation d'équipe pendant l'inscription. */
 const INVITATION_COOKIE = "invitation";
+/** Le cookie que pose le lien « /acces/… » quand les inscriptions sont sur invitation. */
+const ACCESS_COOKIE = "acces";
+
+/**
+ * Les inscriptions sont-elles ouvertes à cette personne ? Quelqu'un qui rejoint
+ * une équipe, ou qui reprend un restaurant préparé pour lui, peut toujours entrer.
+ */
+async function signupRefusal(): Promise<string | null> {
+  const { signups, inviteCode } = await getSettings();
+  if (signups === "open") return null;
+  const store = await cookies();
+  const invitation = store.get(INVITATION_COOKIE)?.value;
+  if (invitation) {
+    const found = await getInvitation(invitation);
+    if (found && found.usedAt === null && found.expiresAt > Date.now()) return null;
+  }
+  if (signups === "invite" && inviteCode && store.get(ACCESS_COOKIE)?.value === inviteCode) return null;
+  return signups === "closed"
+    ? "Les inscriptions ne sont pas encore ouvertes. Écrivez-nous sur WhatsApp : nous vous préviendrons."
+    : "Les inscriptions se font sur invitation : ouvrez d'abord le lien que nous vous avons envoyé.";
+}
 
 function hasCode(error: unknown, code: string): boolean {
   return typeof error === "object" && error !== null && (error as { code?: string }).code === code;
@@ -43,6 +70,8 @@ export async function signUp(_previous: FormState, formData: FormData): Promise<
   if ("state" in parsed) return parsed.state;
   const { firstName, lastName, phone, email, password } = parsed.data;
   const values = { firstName, lastName, phone: String(formData.get("phone") ?? ""), email };
+  const refusal = await signupRefusal();
+  if (refusal) return { message: refusal, values };
 
   let userId: string;
   try {
@@ -75,6 +104,10 @@ export async function verifyEmail(_previous: FormState, formData: FormData): Pro
   if (result === "locked") return { message: "Trop d'essais. Demandez un nouveau code." };
 
   await adminAuth().updateUser(session.userId, { emailVerified: true });
+  after(async () => {
+    const user = await getUser(session.userId);
+    if (user) await tellFounder(signupNews(user, "code"));
+  });
   // Le cookie n'est pas touché ici : la page resterait-elle affichée, elle serait rechargée
   // avant la fin de son animation de réussite. C'est `finishVerification` qui ouvre la suite.
   return { ok: true };
@@ -143,7 +176,13 @@ export async function signInWithGoogle(idToken: string): Promise<FormState> {
 
   const check = await checkGoogleToken(idToken);
   if (!check.ok) return failed;
-  await ensureGoogleProfile(check.claims);
+  const known = await getUser(check.claims.uid);
+  if (!known) {
+    const refusal = await signupRefusal();
+    if (refusal) return { message: refusal };
+  }
+  const profile = await ensureGoogleProfile(check.claims);
+  if (!known) after(() => tellFounder(signupNews(profile, "google")));
   await startSession(idToken);
   redirect(await afterSignIn());
 }
@@ -210,7 +249,7 @@ export async function acceptInvitation(code: string): Promise<void> {
   if (!session.emailVerified) redirect("/verification");
 
   const invitation = await getInvitation(code);
-  if (!invitation || invitation.usedAt !== null || invitation.expiresAt < Date.now() || invitation.role === "owner") {
+  if (!invitation || invitation.usedAt !== null || invitation.expiresAt < Date.now()) {
     redirect(`/invitation/${code}`);
   }
   const [user, establishment, members] = await Promise.all([
@@ -218,11 +257,37 @@ export async function acceptInvitation(code: string): Promise<void> {
     getEstablishment(invitation.establishmentId),
     listMembers(invitation.establishmentId),
   ]);
-  if (!user || !establishment) redirect(`/invitation/${code}`);
+  if (!user || !establishment || user.blocked || establishment.deletedAt) redirect(`/invitation/${code}`);
+
+  // « Reprendre » : l'administration a préparé ce restaurant, la personne en devient propriétaire.
+  if (invitation.role === "owner") {
+    // Le fondateur a ouvert son propre lien : il n'a rien à reprendre, et le lien doit servir au client.
+    if (establishment.ownerId === user.id) redirect(`/invitation/${code}?erreur=deja`);
+    await transferOwnership(establishment.id, user, false);
+    // Ses jours d'essai commencent quand il reprend son restaurant, pas quand on l'a préparé.
+    const { subscription } = establishment;
+    if (subscription && subscription.periodEndsAt === null) {
+      const settings = await getSettings();
+      await setSubscription(establishment.id, startTrial(subscription.plan, Date.now(), settings));
+    }
+    await markInvitationUsed(code);
+    await saveAdminFile(establishment.id, { handover: null });
+    updateTag(pageTag(establishment.slug));
+    after(() =>
+      tellFounder({
+        title: "Restaurant repris",
+        body: establishment.name,
+        lines: [`Par : ${user.firstName} ${user.lastName}`, `E-mail : ${user.email}`],
+        path: `/admin/etablissements/${establishment.id}`,
+        tag: `repris-${establishment.id}`,
+      }),
+    );
+    redirect(`/app/${establishment.id}?bienvenue=1`);
+  }
 
   if (!members.some((member) => member.userId === user.id)) {
     // L'offre a pu changer depuis l'envoi de l'invitation : on recompte.
-    const plan = PLANS[establishment.subscription?.plan ?? "menu"];
+    const plan = (await getCatalog()).plans[establishment.subscription?.plan ?? "menu"];
     if (members.length >= plan.maxMembers) redirect(`/invitation/${code}?erreur=complet`);
     await addMember(establishment.id, user, invitation.role);
   }

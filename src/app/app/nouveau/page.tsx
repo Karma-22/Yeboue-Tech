@@ -12,7 +12,7 @@ export default async function NewEstablishmentPage() {
   const { user, session } = await requireUser();
   return (
     <>
-      <AccountBar admin={session.superAdmin} />
+      <AccountBar admin={session.admin} />
       <main className="mx-auto max-w-2xl px-5 py-10 sm:px-8">
         <Steps current={1} />
         <h1 className="type-display-3 mt-8">Parlez-nous de votre établissement.</h1>

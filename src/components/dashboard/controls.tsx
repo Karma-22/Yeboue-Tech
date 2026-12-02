@@ -6,9 +6,10 @@ import { changeMember, changePlan, setPublished } from "@/app/app/[estId]/action
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import type { PlanId } from "@/config/plans";
+import type { Plan, PlanId } from "@/config/plans";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import type { Role } from "@/lib/db/types";
+import { cn } from "@/lib/utils/cn";
 import { PlanCards } from "./forms";
 
 /* Les petits gestes du tableau de bord : un bouton, un interrupteur, une liste, et l'action part au serveur. */
@@ -22,10 +23,10 @@ interface ActionButtonProps extends Omit<ButtonProps, "onClick" | "loading"> {
   confirm?: string;
 }
 
-/** Un bouton qui lance une action du serveur, attend, et dit si elle a échoué. */
+/** Un bouton qui lance une action du serveur, attend, et dit ce qu'elle répond. */
 export function ActionButton({ action, confirm, children, ...props }: ActionButtonProps) {
   const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ ok: boolean; text: string } | null>(null);
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <Button
@@ -35,15 +36,17 @@ export function ActionButton({ action, confirm, children, ...props }: ActionButt
           if (confirm && !window.confirm(confirm)) return;
           start(async () => {
             const result = await action();
-            setError(result && !result.ok ? (result.message ?? "Cela n'a pas fonctionné.") : null);
+            if (!result) return setAnswer(null);
+            const text = result.message ?? (result.ok ? "" : "Cela n'a pas fonctionné.");
+            setAnswer(text ? { ok: result.ok, text } : null);
           });
         }}
       >
         {children}
       </Button>
-      {error && (
-        <span role="alert" className="text-sm font-medium text-danger-text">
-          {error}
+      {answer && (
+        <span role={answer.ok ? "status" : "alert"} className={cn("text-sm font-medium", answer.ok ? "text-success-text" : "text-danger-text")}>
+          {answer.text}
         </span>
       )}
     </span>
@@ -117,12 +120,23 @@ export function MemberControl({ establishmentId, userId, role }: { establishment
 }
 
 /** Changer d'offre pendant l'essai : le choix s'applique tout de suite. */
-export function PlanSwitcher({ establishmentId, plan, locked }: { establishmentId: string; plan: PlanId; locked: boolean }) {
+export function PlanSwitcher({
+  establishmentId,
+  plan,
+  plans,
+  locked,
+}: {
+  establishmentId: string;
+  plan: PlanId;
+  plans: Record<PlanId, Plan>;
+  locked: boolean;
+}) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="grid gap-3">
       <PlanCards
+        plans={plans}
         value={plan}
         disabled={pending || locked}
         onChange={(next) => {

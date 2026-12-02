@@ -15,13 +15,17 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 export async function createInvitation(input: {
   establishmentId: string;
   establishmentName: string;
-  role: Exclude<Role, "owner">;
+  /** « owner » : l'administration a préparé ce restaurant, et le remet à son propriétaire. */
+  role: Role;
   email: string;
+  /** Combien de temps l'invitation reste valable. Sans rien : sept jours. */
+  validMs?: number;
 }): Promise<Invitation> {
   await assertWritable();
   // Le code est long et tiré au hasard : il ne se devine pas.
   const code = randomBytes(18).toString("base64url");
-  const data = { ...input, expiresAt: Date.now() + WEEK, usedAt: null };
+  const { validMs = WEEK, ...rest } = input;
+  const data = { ...rest, expiresAt: Date.now() + validMs, usedAt: null };
   await invitations().doc(code).set(data);
   return { ...data, code };
 }
@@ -36,7 +40,7 @@ export async function listInvitations(establishmentId: string): Promise<Invitati
   const snapshot = await invitations().where("establishmentId", "==", establishmentId).get();
   return snapshot.docs
     .map((doc) => ({ ...(doc.data() as Omit<Invitation, "code">), code: doc.id }))
-    .filter((invitation) => invitation.usedAt === null && invitation.expiresAt > Date.now());
+    .filter((invitation) => invitation.usedAt === null && invitation.expiresAt > Date.now() && invitation.role !== "owner");
 }
 
 export async function markInvitationUsed(code: string): Promise<void> {

@@ -8,6 +8,7 @@ import { isLocalSite, publicUrl, siteHost } from "@/config/site";
 import { can } from "@/lib/auth/permissions";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState, STATE_LABELS } from "@/lib/billing/panel";
+import { getCatalog } from "@/lib/settings/load";
 import { getMenu } from "@/lib/db/menu";
 import { getStats } from "@/lib/db/orders";
 import { getFloor } from "@/lib/db/tables";
@@ -17,7 +18,7 @@ import { formatPrice } from "@/lib/utils/format";
 export default async function OverviewPage({ params, searchParams }: PageProps<"/app/[estId]">) {
   const [{ estId }, { bienvenue }] = await Promise.all([params, searchParams]);
   const { establishment, member, user } = await requireAccess(estId);
-  const panel = panelState(establishment);
+  const panel = panelState(establishment, await getCatalog());
   const manager = can(member.role, "page.edit");
   const [[today], menu, floor] = await Promise.all([getStats(estId, 1), getMenu(estId), getFloor(estId)]);
 

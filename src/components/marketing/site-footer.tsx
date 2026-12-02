@@ -2,9 +2,13 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { Container } from "@/components/ui/container";
 import { site, whatsappUrl } from "@/config/site";
+import { getSettings } from "@/lib/settings/load";
+import { contactOf, SOCIAL_LABELS, SOCIALS } from "@/lib/settings/types";
 import { localePath, SOLUTION_IDS, type Dictionary, type Locale } from "@/i18n";
 
-export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+export async function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+  const settings = await getSettings();
+  const contact = contactOf(settings);
   const home = localePath(locale);
 
   return (
@@ -40,7 +44,7 @@ export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary 
           <ul className="mt-4 grid gap-2.5">
             <li>
               <a
-                href={whatsappUrl(dict.footer.whatsappMessage)}
+                href={whatsappUrl(dict.footer.whatsappMessage, contact.whatsapp)}
                 className="rounded-sm underline-offset-4 hover:underline"
               >
                 {dict.footer.whatsapp}
@@ -48,15 +52,22 @@ export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary 
             </li>
             <li>
               <a
-                href={`tel:${site.contact.phone}`}
+                href={`tel:${contact.phone}`}
                 className="rounded-sm tabular-nums underline-offset-4 hover:underline"
               >
-                {site.contact.phoneDisplay}
+                {contact.display}
               </a>
             </li>
             <li className="text-fg-muted">
               {site.contact.city}, {dict.footer.country}
             </li>
+            {SOCIALS.filter((id) => settings.social[id]).map((id) => (
+              <li key={id}>
+                <a href={settings.social[id]} target="_blank" rel="noopener noreferrer" className="rounded-sm underline-offset-4 hover:underline">
+                  {SOCIAL_LABELS[id]}
+                </a>
+              </li>
+            ))}
           </ul>
         </div>
       </Container>

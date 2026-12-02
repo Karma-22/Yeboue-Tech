@@ -9,6 +9,7 @@ import { getTab, getTabOrders } from "@/lib/db/tabs";
 import { guestOf } from "@/lib/orders/tab";
 import { loadPublicPage } from "@/lib/public/load";
 import { publicView } from "@/lib/public/view";
+import { getCatalog } from "@/lib/settings/load";
 import { knownDevice } from "@/lib/utils/rate-limit";
 
 /*
@@ -23,7 +24,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[s
   const page = await loadPublicPage(slug);
   if (!page) notFound();
   const { establishment } = page;
-  const view = publicView(establishment, true);
+  const view = publicView(establishment, true, await getCatalog());
   if (!view.online) return <Unavailable name={establishment.name} />;
 
   const tab = await getTab(establishment.id, id);

@@ -8,19 +8,20 @@ import { siteHost } from "@/config/site";
 import { requireUser } from "@/lib/auth/session";
 import { panelState, STATE_LABELS } from "@/lib/billing/panel";
 import { listEstablishmentsOf } from "@/lib/db/establishments";
+import { getCatalog } from "@/lib/settings/load";
 import { accentStyle } from "@/lib/utils/color";
 import { TYPE_LABELS } from "@/templates/types";
 
 /** Mes établissements. Avec un seul, on y entre directement ; sans aucun, on en crée un. */
 export default async function AppHomePage() {
   const { user, session } = await requireUser();
-  const establishments = await listEstablishmentsOf(user);
-  if (establishments.length === 0 && !session.superAdmin) redirect("/app/nouveau");
-  if (establishments.length === 1 && !session.superAdmin) redirect(`/app/${establishments[0].id}`);
+  const [establishments, catalog] = await Promise.all([listEstablishmentsOf(user), getCatalog()]);
+  if (establishments.length === 0 && !session.admin) redirect("/app/nouveau");
+  if (establishments.length === 1 && !session.admin) redirect(`/app/${establishments[0].id}`);
 
   return (
     <>
-      <AccountBar admin={session.superAdmin} />
+      <AccountBar admin={session.admin} />
       <main className="mx-auto max-w-4xl px-5 py-10 sm:px-8">
         <PageHeader
           title={`Bonjour ${user.firstName}.`}
@@ -34,7 +35,7 @@ export default async function AppHomePage() {
         />
         <ul className="grid gap-4 sm:grid-cols-2">
           {establishments.map((establishment) => {
-            const { state } = panelState(establishment);
+            const { state } = panelState(establishment, catalog);
             return (
               <li key={establishment.id}>
                 <Link
@@ -47,7 +48,7 @@ export default async function AppHomePage() {
                       {establishment.name.charAt(0).toUpperCase()}
                     </span>
                     <Badge tone={state === "active" || state === "trial" ? "success" : state === "none" ? "neutral" : "warning"}>
-                      {STATE_LABELS[state]}
+                      {establishment.test ? "Test" : STATE_LABELS[state]}
                     </Badge>
                   </span>
                   <span className="mt-4 font-display text-xl font-bold">{establishment.name}</span>

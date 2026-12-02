@@ -17,6 +17,7 @@ import { Container } from "@/components/ui/container";
 import { SIGNUP_PATH } from "@/config/site";
 import { TEMPLATE_IDS } from "@/config/templates";
 import { getDictionary, localePath, type Dictionary, type Locale, type SolutionId } from "@/i18n";
+import { getCatalog } from "@/lib/settings/load";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format";
 import customerPhoto from "@/assets/photos/cliente-telephone.jpg";
@@ -43,7 +44,8 @@ const AUDIENCE_LAYOUT: { id: SolutionId; className: string; sizes: string }[] = 
 const FEATURE_PHOTOS = [ownerPhoto, qrPhoto, kitchenPhoto, customerPhoto];
 
 /** La page d'accueil du site vitrine, dans une langue. */
-export function HomePage({ locale }: { locale: Locale }) {
+export async function HomePage({ locale }: { locale: Locale }) {
+  const catalog = await getCatalog();
   const dict = getDictionary(locale);
   const story = dict.solutions[STORY_SOLUTION];
   const storyMedia = SOLUTION_MEDIA[STORY_SOLUTION];
@@ -193,7 +195,7 @@ export function HomePage({ locale }: { locale: Locale }) {
         <Container className="py-20 sm:py-28">
           <SectionHeading eyebrow={dict.pricing.eyebrow} title={dict.pricing.title} intro={dict.pricing.intro} />
           <div className="mt-12">
-            <Pricing dict={dict} />
+            <Pricing dict={dict} catalog={catalog} />
           </div>
         </Container>
       </section>

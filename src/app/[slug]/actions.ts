@@ -8,6 +8,7 @@ import { getTab, getTabOrders } from "@/lib/db/tabs";
 import { loadPublicPage } from "@/lib/public/load";
 import { publicView } from "@/lib/public/view";
 import { notifyStaff } from "@/lib/push/notify";
+import { getCatalog } from "@/lib/settings/load";
 import { allow, clientKey, deviceKey, deviceTag } from "@/lib/utils/rate-limit";
 
 /*
@@ -65,7 +66,7 @@ export async function sendReview(
   if (!parsed.success) return { ok: false, message: "Choisissez une note de 1 à 5." };
 
   const page = await loadPublicPage(slug);
-  if (!page || !publicView(page.establishment, false).reviews) {
+  if (!page || !publicView(page.establishment, false, await getCatalog()).reviews) {
     return { ok: false, message: "Les avis ne sont pas ouverts ici." };
   }
   const establishmentId = page.establishment.id;

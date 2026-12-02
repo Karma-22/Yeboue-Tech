@@ -896,6 +896,161 @@ La carte de fidélité (promise au début, pas construite) ; les vraies photos d
 
 ---
 
+## O. La page administrateur (1er décembre 2026)
+
+Demande du fondateur : tout ce qui doit figurer dans sa page, et un **mode test réel**, en ligne, pour créer des tables, des QR Codes et essayer les menus sur de vrais téléphones. On revient à la section N dès que cette page est finie.
+
+### O.1 La faille trouvée en ouvrant ce chantier
+
+Les pages `/admin` n'étaient contrôlées que par leur cadre commun (le *layout*). Or Next.js calcule la page **en même temps** que son cadre : une personne non connectée était bien renvoyée vers la connexion, mais **les données de la page partaient quand même**, cachées dans la réponse. Vérifié en ligne sans rien afficher : une adresse e-mail lisible, celle du seul compte existant ; aucun établissement, aucun paiement.
+
+| Corrigé | Comment |
+|---|---|
+| Chaque page d'administration contrôle la personne **avant de lire** | `requireSuperAdmin()` en première ligne |
+| Un droit retiré compte **tout de suite** (avant : le cookie restait valable 14 jours) | `isSuperAdmin()` relit le compte à chaque demande |
+| L'oubli ne peut plus revenir | `src/lib/auth/pages.test.ts` lit toutes les pages privées et toutes les actions d'administration, même celles à venir |
+
+### O.2 Ce qui doit y figurer
+
+✅ existe déjà · ➕ à construire
+
+**1. Aujourd'hui (l'accueil)**
+- ✅ Établissements, essais, abonnés, encaissé ce mois-ci ; à relancer ; derniers inscrits
+- ➕ **Ce qui demande une action** : paiement à confirmer, inscrit bloqué au milieu de la création, restaurant sans scan depuis 7 jours, tables non protégées, message d'aide reçu
+- ➕ **En direct** : les commandes en cours sur toute la plateforme, et celles qui attendent depuis plus de 5 minutes
+- ➕ Une ligne « Tout va bien » ou « Attention » : e-mails, base, sauvegarde, notifications, photos
+- ➕ Un e-mail (et une notification) au fondateur à chaque inscription
+
+**2. Mode test** : voir O.3
+
+**3. Établissements**
+- ✅ Liste, recherche, filtre par état ; fiche ; ouvrir son tableau de bord (inscrit au journal) ; suspendre, rétablir ; 7 jours d'essai de plus
+- ➕ Sur la fiche : la page dans un cadre de téléphone, ses QR Codes, ses chiffres (scans, commandes, dernière activité), l'étape où il est bloqué, l'équipe, les notes privées du fondateur
+- ➕ Changer l'offre, choisir la date de fin, **offrir gratuitement** (pilotes), mettre en ligne ou hors ligne, changer l'adresse de la page (l'ancienne continue de marcher), changer de propriétaire
+- ➕ **Créer un établissement pour un client**, puis le lui remettre par un lien : il choisit son mot de passe, le fondateur ne le connaît jamais
+- ➕ Corbeille : supprimé, récupérable 30 jours, puis effacé
+- ➕ Trier, étiquettes (pilote, offert, test), export en tableur
+
+**4. Comptes**
+- ✅ La liste, avec WhatsApp
+- ➕ Recherche ; fiche : ses établissements et son rôle, e-mail confirmé ou non, Google ou mot de passe, dernière connexion
+- ➕ Dépanner : renvoyer le code, envoyer le lien « mot de passe oublié », fermer ses connexions, bloquer, débloquer
+- ➕ Supprimer le compte et ses données, ou les lui donner, s'il le demande (la loi le prévoit)
+- **Jamais** : voir un mot de passe, ou se connecter à sa place sans trace
+
+**5. Paiements**
+- ✅ Enregistrer (Wave, Orange, MTN, Moov, espèces), liste, totaux ; un message WhatsApp de relance déjà écrit
+- ➕ Le gérant touche « J'ai payé » et donne sa référence : le paiement attend une confirmation
+- ➕ Annuler une erreur (la ligne reste, barrée), reçu à envoyer, remises 3, 6 et 12 mois, codes promo
+- ➕ Ce qui doit rentrer ce mois-ci, qui est en retard, export en tableur
+
+**6. Prospects**
+- ➕ Les restaurants contactés : nom, quartier, numéro, état (contacté, a dit oui, rendez-vous, inscrit, non), date de relance
+- ➕ Le message WhatsApp déjà écrit, avec un lien d'exemple ; un prospect qui s'inscrit est reconnu par son numéro
+
+**7. Messages et annonces**
+- ➕ Les demandes d'aide envoyées par les gérants, à traiter ou traitées
+- ➕ Une annonce affichée dans tous les tableaux de bord (« Coupure prévue dimanche »), ou un e-mail à un groupe
+
+**8. Statistiques**
+- ➕ Inscriptions par semaine ; où les gens s'arrêtent (inscrit, création finie, premier scan, première commande, payé) ; scans et commandes ; modèles et quartiers les plus choisis
+
+**9. Modèles**
+- ➕ Les vingt, combien d'établissements utilisent chacun, en cacher un, les ouvrir
+
+**10. Réglages du site** (aujourd'hui, écrits dans le code)
+- ➕ **La date d'ouverture officielle** : l'essai des inscrits en avance démarre ce jour-là
+- ➕ Inscriptions ouvertes, fermées, ou sur invitation
+- ➕ Prix, durée de l'essai, délais après l'échéance, limites des offres
+- ➕ Numéro WhatsApp du site, réseaux sociaux, numéros qui reçoivent l'argent
+- ➕ Mode « en travaux »
+
+**11. Santé du site**
+- ✅ `/api/health` pour les e-mails, l'alarme et le verrou (par commande seulement)
+- ➕ Sur un seul écran : e-mails, base, sauvegarde de la nuit, alarme, notifications, photos, version en ligne, quantité de la base utilisée
+- ➕ Les dernières erreurs vues par les visiteurs
+- ➕ Des boutons : « M'envoyer un e-mail d'essai », « M'envoyer une notification d'essai », « Verrouiller la base »
+
+**12. Journal et sécurité**
+- ✅ Chaque action d'administration, jamais effaçable
+- ➕ Filtrer ; le détail avant et après
+- ➕ **Double contrôle** : sur un nouvel appareil, un code reçu par e-mail en plus du mot de passe
+- ➕ Une connexion d'administration dure 12 heures, pas 14 jours ; un e-mail à chaque nouvelle connexion ; la liste des appareils, avec « Fermer »
+- ➕ Plus tard : des collaborateurs limités (aide, commercial, comptable)
+
+### O.3 Le mode test, en vrai
+
+De **vrais** établissements sur le **vrai** site et la **vraie** base, marqués « Test ».
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| **Créer un restaurant de test** | Choisir le type, le modèle, les zones et le nombre de tables, l'offre. La carte d'exemple est déjà remplie. Prêt en quelques secondes |
+| **Scanner** | Le QR Code de chaque table en grand, à scanner avec plusieurs téléphones ; PNG, SVG et planche à imprimer |
+| **Voir** | La page dans un cadre de téléphone, à côté de l'écran du restaurant |
+| **Essayer les vingt modèles** | Passer d'un modèle à l'autre sur le même restaurant, en une touche |
+| **Entrer comme** | Propriétaire, gérant, serveur ou cuisine : voir exactement ce qu'ils voient |
+| **Envoyer des commandes** | 1, 5 ou 20 tables qui commandent, pour voir et entendre l'écran du restaurant |
+| **Changer la date** | Essai à son premier jour, à 2 jours de la fin, expiré, commande coupée, hors ligne, suspendu, payé |
+| **Remettre à zéro / Effacer** | Vider les commandes et les chiffres, ou tout supprimer |
+
+Les règles : jamais comptés dans les chiffres ni dans l'argent ; jamais montrés à Google ; pas de relance ; étiquette « Test » visible du fondateur seulement ; `Effacer` ne marche **que** sur un établissement marqué « Test », jamais sur celui d'un client ; dix au plus. Deux limites : les QR Codes portent l'adresse `vercel.app` (parfaits pour essayer, à ne pas imprimer pour un client), et l'ajout de photos attend l'ouverture de Storage.
+
+### O.4 Le compte administrateur
+
+1. S'inscrire sur le site, comme tout le monde, avec l'adresse choisie et un mot de passe **neuf**. Un mot de passe écrit dans une conversation, un e-mail ou un WhatsApp ne sert plus : il en reste une copie. Celui d'un administrateur ouvre tous les restaurants.
+2. Entrer le code reçu par e-mail : c'est ce qui prouve que l'adresse est bien à soi.
+3. Dans le terminal du projet : `npm run admin -- adresse --prod`. La commande lit la clé dans le dossier « cles-secretes » et ne l'affiche pas.
+4. Se déconnecter, se reconnecter, ouvrir `/admin`.
+
+### O.5 L'ordre proposé
+
+| Lot | Contenu | Pourquoi |
+|---|---|---|
+| **1** | Sécurité (12), mode test (O.3), établissements (3), comptes (4), accueil (1), réglages essentiels (10 : date d'ouverture, inscriptions, e-mail à l'inscription), santé (11) | De quoi tout essayer en vrai et accueillir les premiers inscrits |
+| **2** | Paiements (5), messages et annonces (7) | Avant d'encaisser |
+| **3** | Prospects (6), statistiques (8), modèles (9), prix et limites modifiables (10), collaborateurs (12) | Pour grandir |
+
+### O.6 Ce qui a été construit (1er décembre 2026)
+
+Le fondateur a demandé les trois lots d'un coup. **Les douze parties de O.2 et le mode test de O.3 sont construits.**
+
+| Partie | Adresse | Ce qu'on y fait |
+|---|---|---|
+| La porte | `/acces-admin` | Nouvel appareil : un code par e-mail. Après 12 heures : le mot de passe |
+| Aujourd'hui | `/admin` | À faire, commandes en direct, à relancer, état du site |
+| Mode test | `/admin/test` | Créer un restaurant, scanner, entrer comme, envoyer des commandes, changer la date, essayer les 20 modèles, remettre à zéro, effacer |
+| Établissements | `/admin/etablissements` | Fiche, offre et date, mois offerts, adresse, propriétaire, notes, corbeille, tableur ; **créer pour un client** et le lui remettre |
+| Comptes | `/admin/comptes` | Renvoyer un code, fermer les connexions, bloquer, remettre ou effacer ses données |
+| Paiements | `/admin/paiements` | Confirmer « J'ai payé », reçus, annuler une erreur, retards, codes promo, tableur |
+| Prospects | `/admin/prospects` | Liste collée d'un coup, message WhatsApp prêt, relance prévue, reconnaît celui qui s'inscrit |
+| Messages | `/admin/messages` | Répondre aux gérants (`/app/{id}/aide` chez eux), annonces, aussi par e-mail |
+| Statistiques | `/admin/statistiques` | Où les gens s'arrêtent, inscriptions, scans, commandes, modèles, quartiers |
+| Modèles | `/admin/modeles` | Combien d'utilisateurs, cacher, montrer |
+| Réglages | `/admin/reglages` | Date d'ouverture, inscriptions, alertes, prix, remises, délais, numéros, réseaux, travaux |
+| Santé du site | `/admin/sante` | Six voyants, essais d'e-mail et de notification, erreurs des visiteurs, taille de la base, verrou d'urgence |
+| Journal | `/admin/journal` | Filtrer, ancienne et nouvelle valeur |
+| Sécurité | `/admin/securite` | Appareils, collaborateurs (aide, commercial, comptable) |
+
+**Trois points de la section N sont faits en même temps** : l'essai qui démarre le jour de l'ouverture, l'e-mail (et la notification) à chaque inscription, et la page d'erreur en français.
+
+**Ce qui a été choisi sans le demander** :
+- Un paiement ne s'efface jamais : il se barre, et l'abonnement revient où il était.
+- « En travaux » ne coupe jamais les cartes ni les commandes : seulement les modifications des gérants.
+- Le verrou d'urgence se ferme depuis le site, mais ne se rouvre que depuis l'ordinateur du fondateur : qui aurait pris l'administration ne pourrait pas le rouvrir.
+- Un établissement ne s'efface pour de bon qu'après 30 jours de corbeille, et c'est la base qui le refuse avant, pas l'écran.
+- La marque « fondateur » ne se donne pas depuis le site, même par le fondateur.
+- Les e-mails d'une annonce sont limités à 150 : Brevo en donne 300 par jour, et les codes d'inscription passent d'abord.
+
+**Vérifié en local** : 351 tests rapides, 86 essais de la base (25 neufs), le panier de la table (39 points sur 39), les 20 modèles, et un parcours de 101 points sur 101 dans de vrais navigateurs (le fondateur, un gérant, une cliente qui reprend son restaurant, un inconnu, un téléphone). **Pas essayé** : sur le site en ligne, avec de vrais e-mails et de vrais téléphones.
+
+**À la publication** : les règles Firestore n'ont pas changé, rien à déployer à part le site. Ensuite, le compte administrateur (O.4) : sur le premier appareil, un code arrivera par e-mail. S'il n'arrive pas : `npm run admin -- adresse --prod --code`.
+
+### O.7 Après la page administrateur
+
+On reprend la section N : les photos (Firebase Blaze et Storage), `PUSH_PRIVATE_KEY` dans Vercel, les secrets de la sauvegarde et de l'alarme, le domaine, les pages légales, l'image de partage WhatsApp, `robots.txt` et `sitemap.xml`, les horaires et la pause, puis les essais avec de vrais téléphones. « Santé du site » montre en rouge ce qui manque encore.
+
+---
+
 ## Sources des prix
 
 - MenuPro : https://menupro.ci/

@@ -1,5 +1,6 @@
-import { FEATURES, PLANS, type Feature, type Plan } from "@/config/plans";
+import { FEATURES, type Feature, type Plan } from "@/config/plans";
 import type { Establishment } from "@/lib/db/types";
+import { DEFAULT_CATALOG, type Catalog } from "@/lib/settings/types";
 import { canEdit, currentPlan, daysLeft, hasFeature, subscriptionState, type SubscriptionState } from "./subscription";
 
 /** Ce que le tableau de bord doit savoir de l'abonnement d'un établissement, à cet instant. */
@@ -16,17 +17,17 @@ export interface PanelState {
   features: Record<Feature, boolean>;
 }
 
-export function panelState(establishment: Establishment): PanelState {
+export function panelState(establishment: Pick<Establishment, "subscription">, catalog: Catalog = DEFAULT_CATALOG): PanelState {
   const now = Date.now();
   const { subscription } = establishment;
-  const state = subscriptionState(subscription, now);
+  const state = subscriptionState(subscription, now, catalog);
   return {
     state,
     daysLeft: subscription ? daysLeft(subscription, now) : 0,
     editable: canEdit(state),
-    plan: subscription ? PLANS[subscription.plan] : null,
-    maxMembers: PLANS[subscription ? currentPlan(subscription) : "menu"].maxMembers,
-    features: Object.fromEntries(FEATURES.map((feature) => [feature, hasFeature(subscription, feature, now)])) as Record<
+    plan: subscription ? catalog.plans[subscription.plan] : null,
+    maxMembers: catalog.plans[subscription ? currentPlan(subscription) : "menu"].maxMembers,
+    features: Object.fromEntries(FEATURES.map((feature) => [feature, hasFeature(subscription, feature, now, catalog)])) as Record<
       Feature,
       boolean
     >,

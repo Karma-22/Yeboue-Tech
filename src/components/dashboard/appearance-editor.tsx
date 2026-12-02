@@ -36,6 +36,8 @@ interface AppearanceEditorProps {
   coverUrl: string | null;
   /** Le texte du bouton : « Enregistrer », ou « Continuer » dans la création guidée. */
   submitLabel: string;
+  /** Les modèles que l'administration ne propose plus. Celui que la page utilise déjà reste toujours proposé. */
+  hiddenTemplates?: readonly TemplateId[];
   /** Ce qui suit un enregistrement réussi : dans la création guidée, l'écran suivant. */
   after?: () => Promise<void>;
 }
@@ -64,10 +66,12 @@ type Tab = (typeof TABS)[number]["id"];
  * pour le reste, il suit chaque geste.
  */
 export function AppearanceEditor(props: AppearanceEditorProps) {
-  const { establishmentId, type, submitLabel, after } = props;
+  const { establishmentId, type, submitLabel, after, hiddenTemplates = [] } = props;
   const [template, setTemplate] = useState(props.template);
   const [family, setFamily] = useState<TemplateFamily | "all">("all");
-  const shown = FAMILIES.find((entry) => entry.id === family)?.ids ?? TEMPLATE_IDS;
+  const offered = (id: TemplateId) => id === props.template || !hiddenTemplates.includes(id);
+  const families = FAMILIES.filter((entry) => entry.ids.some(offered));
+  const shown = (FAMILIES.find((entry) => entry.id === family)?.ids ?? TEMPLATE_IDS).filter(offered);
   const [colour, setColour] = useState(props.accentColor.toUpperCase());
   const [theme, setTheme] = useState<PageTheme>(props.theme ?? EMPTY_THEME);
   const [tab, setTab] = useState<Tab>("modele");
@@ -163,7 +167,7 @@ export function AppearanceEditor(props: AppearanceEditorProps) {
             aria-label="Familles de modèles"
             className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {FAMILIES.map((entry) => (
+            {families.map((entry) => (
               <button
                 key={entry.id}
                 type="button"

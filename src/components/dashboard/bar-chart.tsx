@@ -18,6 +18,8 @@ interface BarChartProps {
   points: ChartPoint[];
   /** Des nombres entiers, ou des montants en francs CFA. */
   format: "count" | "price";
+  /** Ce que vaut un bâton. Sans rien : un jour. */
+  unit?: "jour" | "semaine";
 }
 
 const write = (value: number, format: "count" | "price") => (format === "price" ? formatPrice(value) : String(value));
@@ -34,7 +36,8 @@ function roundStep(raw: number): number {
  * clavier) donne la valeur du jour ; le tableau, dessous, donne les mêmes
  * chiffres à qui ne voit pas le dessin.
  */
-export function BarChart({ label, points, format }: BarChartProps) {
+export function BarChart({ label, points, format, unit = "jour" }: BarChartProps) {
+  const each = unit === "jour" ? "jour par jour" : "semaine par semaine";
   const [active, setActive] = useState<number | null>(null);
   const step = roundStep(Math.max(...points.map((point) => point.value)) / 2);
   const top = step * 2;
@@ -65,7 +68,7 @@ export function BarChart({ label, points, format }: BarChartProps) {
         <div
           role="group"
           tabIndex={0}
-          aria-label={`${label}, jour par jour, sur ${points.length} jours. Les flèches gauche et droite donnent la valeur de chaque jour.`}
+          aria-label={`${label}, ${each}, sur ${points.length} ${unit}s. Les flèches gauche et droite donnent la valeur de chaque ${unit}.`}
           onPointerMove={fromPointer}
           onPointerLeave={() => setActive(null)}
           onFocus={() => setActive((index) => index ?? points.length - 1)}
@@ -108,7 +111,7 @@ export function BarChart({ label, points, format }: BarChartProps) {
         <figcaption className="mt-2 flex justify-between text-xs text-fg-subtle tabular-nums">
           <span>{points[0]?.label}</span>
           <span>{points[Math.floor(points.length / 2)]?.label}</span>
-          <span>Aujourd&apos;hui</span>
+          <span>{unit === "jour" ? "Aujourd'hui" : "Cette semaine"}</span>
         </figcaption>
       </div>
 
@@ -119,7 +122,9 @@ export function BarChart({ label, points, format }: BarChartProps) {
       <details className="mt-4 text-sm">
         <summary className="cursor-pointer font-semibold text-fg-muted">Voir les chiffres</summary>
         <table className="mt-2 w-full max-w-xs tabular-nums">
-          <caption className="sr-only">{label}, jour par jour</caption>
+          <caption className="sr-only">
+            {label}, {each}
+          </caption>
           <tbody>
             {[...points].reverse().map((point) => (
               <tr key={point.key} className="border-b border-line last:border-b-0">

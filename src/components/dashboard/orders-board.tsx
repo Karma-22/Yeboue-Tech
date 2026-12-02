@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { Plus, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { advanceOrder, keepTable, payTable, reopenTable } from "@/app/app/[estId]/actions";
+import { addPushDevice, advanceOrder, keepTable, payTable, removePushDevice, reopenTable } from "@/app/app/[estId]/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
@@ -158,7 +158,12 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
         </button>
       )}
 
-      {pushKey && <PushCard establishmentId={establishmentId} publicKey={pushKey} />}
+      {pushKey && <PushCard
+          scope={establishmentId}
+          publicKey={pushKey}
+          add={addPushDevice.bind(null, establishmentId)}
+          remove={removePushDevice.bind(null, establishmentId)}
+        />}
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Badge tone={link === "on" ? "signal" : link === "lost" ? "danger" : "neutral"} dot={link === "on" ? "live" : true}>

@@ -10,6 +10,7 @@ import { loadPublicPage } from "@/lib/public/load";
 import type { TableAnswer } from "@/lib/public/table-api";
 import { publicView } from "@/lib/public/view";
 import { notifyStaff } from "@/lib/push/notify";
+import { getCatalog } from "@/lib/settings/load";
 import { allow, clientKey, deviceKey, deviceTag } from "@/lib/utils/rate-limit";
 
 /*
@@ -61,7 +62,7 @@ async function answer(request: Request): Promise<Answer> {
   const asked = parsed.data;
 
   const page = await loadPublicPage(asked.slug);
-  if (!page || publicView(page.establishment, true).ordering !== "table") return refuse("closed");
+  if (!page || publicView(page.establishment, true, await getCatalog()).ordering !== "table") return refuse("closed");
   // Le code de la table est dans son QR Code : sans lui, on ne s'assoit pas.
   const table = findTable(page.tables, asked.ref);
   if (!table) return refuse("no-table");

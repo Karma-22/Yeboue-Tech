@@ -2,7 +2,6 @@
 
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { BellRing } from "lucide-react";
-import { addPushDevice, removePushDevice } from "@/app/app/[estId]/actions";
 import { Button } from "@/components/ui/button";
 
 /*
@@ -71,7 +70,25 @@ const HELP: Partial<Record<Support, string>> = {
   none: "Ce navigateur ne sait pas recevoir de notifications. Essayez avec Chrome.",
 };
 
-export function PushCard({ establishmentId, publicKey }: { establishmentId: string; publicKey: string }) {
+interface PushCardProps {
+  /** Ce que ce téléphone suit : un établissement, ou « admin ». Un téléphone peut suivre les deux. */
+  scope: string;
+  publicKey: string;
+  /** Les actions du serveur qui l'inscrivent et le retirent. */
+  add: (device: unknown) => Promise<{ ok: boolean; message?: string }>;
+  remove: (endpoint: string) => Promise<unknown>;
+  /** Ce que dit la carte, inscrite ou non. */
+  texts?: { on: string; onHint: string; off: string; offHint: string };
+}
+
+const ORDER_TEXTS = {
+  on: "Ce téléphone reçoit les commandes",
+  onHint: "Même fermé, il sonnera à chaque nouvelle commande.",
+  off: "Recevoir les commandes même téléphone verrouillé",
+  offHint: "Gratuit. À faire une fois sur chaque téléphone de l'équipe.",
+};
+
+export function PushCard({ scope: establishmentId, publicKey, add, remove, texts = ORDER_TEXTS }: PushCardProps) {
   const support = useSyncExternalStore(subscribe, readSupport, (): Support => "unknown");
   const endpoint = useSyncExternalStore(subscribe, () => readEndpoint(establishmentId), () => "");
   const [message, setMessage] = useState<string | null>(null);
@@ -93,7 +110,7 @@ export function PushCard({ establishmentId, publicKey }: { establishmentId: stri
         const subscription =
           (await within(manager.getSubscription(), 10)) ??
           (await within(manager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(publicKey) }), 30));
-        const result = await addPushDevice(establishmentId, {
+        const result = await add({
           endpoint: subscription.endpoint,
           p256dh: text(subscription.getKey("p256dh")),
           auth: text(subscription.getKey("auth")),
@@ -109,7 +126,7 @@ export function PushCard({ establishmentId, publicKey }: { establishmentId: stri
   const disable = () =>
     start(async () => {
       setMessage(null);
-      await removePushDevice(establishmentId, endpoint);
+      await remove(endpoint);
       writeEndpoint(establishmentId, null);
     });
 
@@ -118,9 +135,9 @@ export function PushCard({ establishmentId, publicKey }: { establishmentId: stri
     <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border border-line bg-surface-raised p-4">
       <BellRing aria-hidden="true" className="size-6 shrink-0" />
       <div className="min-w-0 flex-1 basis-60">
-        <p className="font-semibold">{active ? "Ce téléphone reçoit les commandes" : "Recevoir les commandes même téléphone verrouillé"}</p>
+        <p className="font-semibold">{active ? texts.on : texts.off}</p>
         <p role="status" className="text-sm text-fg-muted">
-          {message ?? HELP[support] ?? (active ? "Même fermé, il sonnera à chaque nouvelle commande." : "Gratuit. À faire une fois sur chaque téléphone de l'équipe.")}
+          {message ?? HELP[support] ?? (active ? texts.onHint : texts.offHint)}
         </p>
       </div>
       {support === "ready" && (

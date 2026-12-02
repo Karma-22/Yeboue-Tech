@@ -4,13 +4,14 @@ import { PageHeader, Section } from "@/components/dashboard/page-header";
 import { siteHost } from "@/config/site";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState } from "@/lib/billing/panel";
+import { getCatalog } from "@/lib/settings/load";
 
 export const metadata: Metadata = { title: "Informations" };
 
 export default async function InformationPage({ params }: PageProps<"/app/[estId]/informations">) {
   const { estId } = await params;
   const { establishment } = await requireAccess(estId, "page.edit");
-  const { editable } = panelState(establishment);
+  const { editable } = panelState(establishment, await getCatalog());
 
   return (
     <>

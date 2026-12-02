@@ -22,5 +22,7 @@ export default defineConfig({
     // Le premier appel charge tout le SDK d'administration : large marge pour les machines lentes.
     testTimeout: 120_000,
     hookTimeout: 120_000,
+    // L'alarme verrouille toute la base pendant son essai : un fichier à la fois, sinon les autres échouent.
+    fileParallelism: false,
   },
 });

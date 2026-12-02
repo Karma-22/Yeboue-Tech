@@ -13,7 +13,7 @@ import { alarmMessage, findDrops, WATCHED, type Drop, type Tolerance } from "./w
  * 3. en cas de chute : on verrouille d'abord, on prévient ensuite.
  */
 
-export type AlarmOutcome = "premier-comptage" | "ok" | "alarme" | "deja-verrouillee";
+export type AlarmOutcome = "premier-comptage" | "ok" | "alarme" | "deja-verrouillee" | "effacement-en-cours";
 
 export async function runAlarm(
   watched: Record<string, Tolerance> = WATCHED,
@@ -27,6 +27,9 @@ export async function runAlarm(
     await saveWatchState({ counts, checkedAt: now });
     return { outcome: "premier-comptage", drops: [] };
   }
+
+  // L'administration efface un restaurant de test ou vide la corbeille : on recompte au passage suivant.
+  if ((previous.pausedUntil ?? 0) > now) return { outcome: "effacement-en-cours", drops: [] };
 
   const drops = findDrops(previous.counts, counts, watched);
   if (drops.length === 0) {

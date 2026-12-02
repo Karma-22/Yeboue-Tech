@@ -13,6 +13,13 @@ export type Counts = Record<string, number>;
 export interface WatchState {
   counts: Counts;
   checkedAt: number;
+  /** Un effacement voulu par l'administration est en cours : l'alarme attend qu'il soit fini. */
+  pausedUntil?: number;
+}
+
+export interface BackupState {
+  at: number;
+  documents: number;
 }
 
 export interface LockState {
@@ -46,6 +53,38 @@ export async function getWatchState(): Promise<WatchState | null> {
 
 export async function saveWatchState(state: WatchState): Promise<void> {
   await system().doc(WATCH_DOC).set(state);
+}
+
+const PURGE_MS = 2 * 60 * 1000;
+
+/**
+ * Encadre un effacement voulu (un restaurant de test, la corbeille, un compte) :
+ * l'alarme ne doit pas le prendre pour une attaque. Elle attend pendant
+ * l'effacement, puis repart d'un comptage sans ce qui a été effacé.
+ */
+export async function expectDrop(purge: () => Promise<Counts>): Promise<Counts> {
+  const ref = system().doc(WATCH_DOC);
+  const known = (await ref.get()).exists;
+  if (known) await ref.update({ pausedUntil: Date.now() + PURGE_MS });
+  const dropped = await purge();
+  if (known) {
+    await db().runTransaction(async (transaction) => {
+      const state = (await transaction.get(ref)).data() as WatchState | undefined;
+      if (!state) return;
+      const counts = { ...state.counts };
+      for (const [collection, count] of Object.entries(dropped)) {
+        if (counts[collection] !== undefined) counts[collection] = Math.max(0, counts[collection] - count);
+      }
+      transaction.update(ref, { counts, pausedUntil: 0 });
+    });
+  }
+  return dropped;
+}
+
+/** La dernière sauvegarde réussie, écrite par scripts/sauvegarde.mjs. */
+export async function getBackupState(): Promise<BackupState | null> {
+  const snapshot = await system().doc("backup").get();
+  return snapshot.exists ? (snapshot.data() as BackupState) : null;
 }
 
 /** Le verrou en place, ou `null` si la base est ouverte. */

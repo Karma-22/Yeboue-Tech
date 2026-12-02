@@ -9,7 +9,6 @@ import { SignInForm, SignUpForm } from "@/components/auth/auth-forms";
 import { GoogleSignIn } from "@/components/auth/google-button";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { buttonStyles } from "@/components/ui/button";
-import { TRIAL } from "@/config/plans";
 import { cn } from "@/lib/utils/cn";
 import { AUTH_INTRO_ATTRIBUTE } from "./auth-intro";
 import { arrivedTooLate, cascadeIn, MOTION, rollLogo, WIDE } from "./auth-motion";
@@ -40,7 +39,7 @@ const MODES: Mode[] = ["signin", "signup"];
 const PANELS: Record<Mode, { title: string; text: string; cta: string; href: string }> = {
   signin: {
     title: "Nouveau ici ?",
-    text: `Mettez votre carte en ligne en quinze minutes. L'essai de ${TRIAL.days} jours est gratuit.`,
+    text: "Mettez votre carte en ligne en quinze minutes. L'essai de {days} jours est gratuit.",
     cta: "Créer mon compte",
     href: "/inscription",
   },
@@ -59,7 +58,7 @@ const EASE = "ease-[cubic-bezier(0.7,0,0.25,1)]";
  * La scène. `children` est ce que rend la page en cours : le message « mot de
  * passe changé » sur /connexion, rien sur /inscription.
  */
-export function AuthSwitch({ children }: { children: React.ReactNode }) {
+export function AuthSwitch({ children, trialDays, signupNotice }: { children: React.ReactNode; trialDays: number; signupNotice: string | null }) {
   const pathname = usePathname();
   const mode: Mode = pathname.startsWith("/inscription") ? "signup" : "signin";
   const root = useRef<HTMLDivElement>(null);
@@ -190,7 +189,7 @@ export function AuthSwitch({ children }: { children: React.ReactNode }) {
                 {PANELS[m].title}
               </p>
               <p data-panel-item="" className="mt-1.5 max-w-xs text-sm text-fg-muted">
-                {PANELS[m].text}
+                {PANELS[m].text.replace("{days}", String(trialDays))}
               </p>
               <Link data-panel-item="" href={PANELS[m].href} className={cn(buttonStyles({ variant: "outline" }), "mt-5")}>
                 {PANELS[m].cta}
@@ -220,7 +219,7 @@ export function AuthSwitch({ children }: { children: React.ReactNode }) {
                 m === mode ? "opacity-100" : "pointer-events-none opacity-0 max-lg:hidden",
               )}
             >
-              {m === "signin" ? <SignInSide notice={children} /> : <SignUpSide />}
+              {m === "signin" ? <SignInSide notice={children} /> : <SignUpSide trialDays={trialDays} notice={signupNotice} />}
             </section>
           ))}
         </div>
@@ -229,7 +228,7 @@ export function AuthSwitch({ children }: { children: React.ReactNode }) {
       {/* Grand écran : ce que dit le cercle, de son côté. */}
       <div data-theme="contrast" className="pointer-events-none absolute inset-0 z-30 hidden lg:grid lg:grid-cols-2">
         {MODES.map((m) => (
-          <Panel key={m} mode={m} active={m === mode} />
+          <Panel key={m} mode={m} active={m === mode} trialDays={trialDays} />
         ))}
       </div>
     </div>
@@ -237,7 +236,7 @@ export function AuthSwitch({ children }: { children: React.ReactNode }) {
 }
 
 /** Ce que dit le cercle sur grand écran : le logo, puis l'invitation à passer à l'autre formulaire. */
-function Panel({ mode, active }: { mode: Mode; active: boolean }) {
+function Panel({ mode, active, trialDays }: { mode: Mode; active: boolean; trialDays: number }) {
   const copy = PANELS[mode];
   const left = mode === "signin";
   return (
@@ -281,7 +280,7 @@ function Panel({ mode, active }: { mode: Mode; active: boolean }) {
             {copy.title}
           </p>
           <p data-panel-item="" className="type-lead mt-4 text-fg-muted">
-            {copy.text}
+            {copy.text.replace("{days}", String(trialDays))}
           </p>
           <Link
             data-panel-item=""
@@ -314,15 +313,20 @@ function SignInSide({ notice }: { notice: React.ReactNode }) {
 }
 
 /** Le formulaire d'inscription. Ses enfants directs arrivent en cascade (`cascadeIn`). */
-function SignUpSide() {
+function SignUpSide({ trialDays, notice }: { trialDays: number; notice: string | null }) {
   return (
     <>
       <p className="type-eyebrow text-accent-text">Étape 1 sur 2</p>
       <h1 className="type-display-3 mt-3">Créez votre compte.</h1>
       <p className="mt-3 text-fg-muted">
-        Ensuite, quinze minutes pour mettre votre carte en ligne. L&apos;essai de {TRIAL.days} jours est gratuit,
+        Ensuite, quinze minutes pour mettre votre carte en ligne. L&apos;essai de {trialDays} jours est gratuit,
         sans rien payer aujourd&apos;hui.
       </p>
+      {notice && (
+        <p role="status" className="mt-6 rounded-md bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
+          {notice}
+        </p>
+      )}
       <div className="mt-8">
         <SignUpForm />
       </div>

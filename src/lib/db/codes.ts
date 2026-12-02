@@ -4,7 +4,7 @@ import { assertWritable, db } from "./core";
 
 /* Les codes à 6 chiffres envoyés par e-mail (ARCHITECTURE.md §3.1 bis). On n'enregistre que leur empreinte. */
 
-export type CodePurpose = "verify" | "reset";
+export type CodePurpose = "verify" | "reset" | "admin";
 
 export interface StoredCode {
   codeHash: string;

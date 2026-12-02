@@ -59,7 +59,7 @@ Les émulateurs ont besoin de Java. S'il n'est pas installé sur la machine, le 
 | `npm run local` | Construit le site puis le lance en mode rapide, sur les émulateurs. `-- --lancer` pour ne pas reconstruire |
 | `npm run emulators` | Lance Firebase en local ; les données sont gardées dans `.emulator-data` quand on l'arrête avec Ctrl+C |
 | `npm run demo` | Crée l'établissement de démonstration et ses comptes (émulateurs et site lancés) |
-| `npm run admin -- vous@exemple.com` | Donne à un compte existant l'accès à l'administration. Ajouter `--prod` pour le vrai projet |
+| `npm run admin -- vous@exemple.com` | Donne à un compte existant l'accès à l'administration. Ajouter `--prod` pour le vrai projet, `--retirer` pour l'enlever, `--code` pour un code de secours si l'e-mail n'arrive pas |
 | `npm test` | Lance les tests rapides |
 | `npm run test:emulators` | Lance les tests qui parlent à Firebase : démarre des émulateurs vides, teste, referme (les arrêter d'abord s'ils tournent déjà) |
 | `npm run lint` | Vérifie le code, dont les règles de rangement de l'architecture |

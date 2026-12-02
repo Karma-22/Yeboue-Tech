@@ -11,6 +11,7 @@ import { PLANS } from "@/config/plans";
 import { isLocalSite, pagePath, publicUrl } from "@/config/site";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState } from "@/lib/billing/panel";
+import { getCatalog } from "@/lib/settings/load";
 import { getFloor } from "@/lib/db/tables";
 
 export const metadata: Metadata = { title: "Tables et QR Codes" };
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "Tables et QR Codes" };
 export default async function TablesPage({ params }: PageProps<"/app/[estId]/tables">) {
   const { estId } = await params;
   const { establishment } = await requireAccess(estId, "tables.edit");
-  const panel = panelState(establishment);
+  const panel = panelState(establishment, await getCatalog());
   const floor = await getFloor(estId);
   const unit = establishment.type === "hotel" ? "chambre" : establishment.type === "residence" ? "appartement" : "table";
   const url = publicUrl(establishment.slug);

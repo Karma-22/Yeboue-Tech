@@ -31,7 +31,10 @@ describe("findDrops", () => {
 
   it("surveille toutes les collections que le site remplit", () => {
     expect(Object.keys(WATCHED).sort()).toEqual(
-      ["adminLogs", "categories", "establishments", "items", "members", "orders", "payments", "reviews", "slugs", "stats", "tables", "tabs", "users", "zones"].sort(),
+      [
+        ...["adminLogs", "categories", "establishments", "helpRequests", "items", "members", "orders", "paymentClaims", "payments", "prospects"],
+        ...["reviews", "slugs", "stats", "tables", "tabs", "users", "zones"],
+      ].sort(),
     );
   });
 });

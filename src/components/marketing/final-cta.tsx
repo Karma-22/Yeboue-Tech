@@ -2,12 +2,15 @@ import Link from "next/link";
 import { LogoMark } from "@/components/brand/logo";
 import { buttonStyles } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
-import { SIGNUP_PATH, site } from "@/config/site";
+import { SIGNUP_PATH } from "@/config/site";
 import type { Dictionary } from "@/i18n";
+import { getSettings } from "@/lib/settings/load";
+import { contactOf } from "@/lib/settings/types";
 import { cn } from "@/lib/utils/cn";
 
 /** Le dernier appel, en bas de chaque page du site vitrine. */
-export function FinalCta({ dict }: { dict: Dictionary }) {
+export async function FinalCta({ dict }: { dict: Dictionary }) {
+  const contact = contactOf(await getSettings());
   return (
     <section data-theme="dark" className="relative isolate overflow-hidden bg-surface">
       {/* Les repères aux angles, comme sur un QR Code. */}
@@ -28,10 +31,10 @@ export function FinalCta({ dict }: { dict: Dictionary }) {
             {dict.cta.primary}
           </Link>
           <a
-            href={`tel:${site.contact.phone}`}
+            href={`tel:${contact.phone}`}
             className={cn(buttonStyles({ variant: "outline", size: "lg" }), "tabular-nums")}
           >
-            {dict.cta.call} {site.contact.phoneDisplay}
+            {dict.cta.call} {contact.display}
           </a>
         </div>
       </Container>

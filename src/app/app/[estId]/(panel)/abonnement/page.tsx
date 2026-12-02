@@ -1,76 +1,86 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ClaimForm } from "@/components/dashboard/claim-form";
 import { PlanSwitcher } from "@/components/dashboard/controls";
 import { PageHeader, Section } from "@/components/dashboard/page-header";
 import { Badge } from "@/components/ui/badge";
-import { buttonStyles } from "@/components/ui/button";
-import { PLANS } from "@/config/plans";
-import { site, whatsappUrl } from "@/config/site";
+import { whatsappUrl } from "@/config/site";
 import { requireAccess } from "@/lib/auth/session";
 import { panelState, STATE_LABELS } from "@/lib/billing/panel";
 import { listPaymentsOf } from "@/lib/db/admin";
-import { formatPrice } from "@/lib/utils/format";
+import { listClaimsOf } from "@/lib/db/billing";
+import { getSettings, nextOpening } from "@/lib/settings/load";
+import { catalogOf, contactOf, METHOD_LABELS, PAY_METHODS } from "@/lib/settings/types";
+import { formatDate, formatPrice } from "@/lib/utils/format";
+import { formatPhone } from "@/lib/utils/phone";
 
 export const metadata: Metadata = { title: "Abonnement" };
-
-const METHODS = { wave: "Wave", orange: "Orange Money", mtn: "MTN MoMo", moov: "Moov Money", cash: "Espèces" };
-const date = (timestamp: number) =>
-  new Date(timestamp).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 export default async function SubscriptionPage({ params }: PageProps<"/app/[estId]/abonnement">) {
   const { estId } = await params;
   const { establishment } = await requireAccess(estId, "billing.manage");
-  const panel = panelState(establishment);
+  const [settings, opening, payments, claims] = await Promise.all([getSettings(), nextOpening(), listPaymentsOf(estId), listClaimsOf(estId)]);
+  const catalog = catalogOf(settings);
+  const contact = contactOf(settings);
+  const panel = panelState(establishment, catalog);
   const subscription = establishment.subscription!;
-  const plan = PLANS[subscription.plan];
-  const payments = await listPaymentsOf(estId);
+  const plan = catalog.plans[subscription.plan];
   const end = subscription.periodEndsAt ?? subscription.trialEndsAt;
   const trial = panel.state === "trial";
+  const payTo = PAY_METHODS.filter((method) => settings.payTo[method]).map((method) => ({ method, number: formatPhone(settings.payTo[method]) }));
+  const pending = claims.filter((claim) => claim.status === "pending");
+  const refused = claims.find((claim) => claim.status === "refused");
 
   const summary =
     panel.state === "trial"
-      ? `Votre essai gratuit se termine le ${date(end)} : encore ${panel.daysLeft} jour${panel.daysLeft > 1 ? "s" : ""}.`
+      ? `Votre essai gratuit ${opening !== null && subscription.early ? `commence le ${formatDate(opening)} et ` : ""}se termine le ${formatDate(end)} : encore ${panel.daysLeft} jour${panel.daysLeft > 1 ? "s" : ""}.`
       : panel.state === "active"
-        ? `Votre abonnement court jusqu'au ${date(end)}.`
+        ? `Votre abonnement court jusqu'au ${formatDate(end)}.`
         : panel.state === "suspended"
           ? "Votre établissement est suspendu. Écrivez-nous pour le rétablir."
-          : `Votre abonnement a pris fin le ${date(end)}. Un paiement remet tout en marche aussitôt.`;
+          : `Votre abonnement a pris fin le ${formatDate(end)}. Un paiement remet tout en marche aussitôt.`;
 
   return (
     <>
       <PageHeader title="Abonnement" action={<Badge tone={trial || panel.state === "active" ? "success" : "warning"}>{STATE_LABELS[panel.state]}</Badge>} />
       <div className="grid gap-6">
+        {pending.length > 0 && (
+          <Section title="Paiement en attente" description="Nous vérifions qu'il est bien arrivé. Votre abonnement est prolongé dès que c'est fait.">
+            <ul className="divide-y divide-line">
+              {pending.map((claim) => (
+                <li key={claim.id} className="flex flex-wrap justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <span>
+                    {catalog.plans[claim.plan].name}, {claim.months} mois · {METHOD_LABELS[claim.method]} · {claim.reference}
+                  </span>
+                  <span className="font-semibold tabular-nums">{formatPrice(claim.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+        {pending.length === 0 && refused && refused === claims[0] && (
+          <p role="status" className="rounded-md bg-danger-soft px-4 py-3 text-sm font-medium text-danger-text">
+            Le paiement annoncé le {formatDate(refused.createdAt)} n&apos;a pas été confirmé : {refused.reason}
+          </p>
+        )}
+
         <Section title={`Offre ${plan.name}`} description={summary}>
-          <PlanSwitcher establishmentId={estId} plan={subscription.plan} locked={!trial} />
+          <PlanSwitcher establishmentId={estId} plan={subscription.plan} plans={catalog.plans} locked={!trial} />
           <p className="mt-3 text-sm text-fg-muted">
             {trial
               ? "Pendant l'essai, tout est ouvert, quelle que soit l'offre. Choisissez celle que vous garderez ensuite : vous en changez d'un geste, autant de fois que vous voulez."
-              : "Pour changer d'offre, indiquez-le au moment de votre prochain paiement."}
+              : "Pour changer d'offre, choisissez-la au moment de votre prochain paiement."}
           </p>
         </Section>
 
-        <Section title="Comment payer" description="Pour l'instant, le paiement se fait par mobile money, et nous l'enregistrons à la main dans la journée.">
-          <ol className="grid gap-3">
-            <li>
-              <strong>1.</strong> Envoyez <strong>{formatPrice(plan.monthlyPrice, "FCFA")}</strong> par mois d&apos;abonnement, par
-              Wave ou Orange Money, au <strong>{site.contact.phoneDisplay}</strong>.
-            </li>
-            <li>
-              <strong>2.</strong> En motif, écrivez : <strong className="font-display">{establishment.slug}</strong>
-            </li>
-            <li>
-              <strong>3.</strong> Prévenez-nous : votre abonnement est prolongé dès que nous voyons le paiement.
-            </li>
-          </ol>
-          <a
-            href={whatsappUrl(
-              `Bonjour, je viens de payer l'abonnement de « ${establishment.name} » (${establishment.slug}), offre ${plan.name}.`,
-            )}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonStyles({ className: "mt-5" })}
-          >
-            J&apos;ai payé : prévenir {site.name}
-          </a>
+        <Section title="Payer" description="Par mobile money. Envoyez la somme, puis dites-le-nous ici : nous confirmons dans la journée.">
+          {payTo.length > 0 ? (
+            <ClaimForm establishmentId={estId} plan={subscription.plan} catalog={catalog} payTo={payTo} motive={establishment.slug} />
+          ) : (
+            <a href={whatsappUrl(`Bonjour, je veux payer l'abonnement de « ${establishment.name} ».`, contact.whatsapp)} className="font-semibold underline underline-offset-4">
+              Écrivez-nous sur WhatsApp au {contact.display}
+            </a>
+          )}
         </Section>
 
         <Section title="Vos paiements">
@@ -82,13 +92,24 @@ export default async function SubscriptionPage({ params }: PageProps<"/app/[estI
                 <li key={payment.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <span>
                     <span className="block font-semibold">
-                      {PLANS[payment.plan].name} · {payment.months} mois
+                      {catalog.plans[payment.plan].name} · {payment.months} mois
                     </span>
                     <span className="text-sm text-fg-muted">
-                      {date(payment.createdAt)} · {METHODS[payment.method]}
+                      {formatDate(payment.createdAt)} · {METHOD_LABELS[payment.method]}
+                      {payment.number && !payment.voidedAt && (
+                        <>
+                          {" · "}
+                          <Link href={`/recu/${payment.id}`} className="underline underline-offset-4">
+                            Reçu {payment.number}
+                          </Link>
+                        </>
+                      )}
+                      {payment.voidedAt && " · annulé"}
                     </span>
                   </span>
-                  <span className="font-display font-bold tabular-nums">{formatPrice(payment.amount)}</span>
+                  <span className={payment.voidedAt ? "text-fg-subtle tabular-nums line-through" : "font-display font-bold tabular-nums"}>
+                    {formatPrice(payment.amount)}
+                  </span>
                 </li>
               ))}
             </ul>

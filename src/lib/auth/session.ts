@@ -1,59 +1,21 @@
 import "server-only";
 
-import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { getEstablishment, getMember } from "@/lib/db/establishments";
-import type { Establishment, Member, UserProfile } from "@/lib/db/types";
+import { ROLES, type Establishment, type Member, type Role, type UserProfile } from "@/lib/db/types";
 import { createUser, getUser } from "@/lib/db/users";
 import { adminAuth } from "@/lib/firebase/admin";
+import { adminCan } from "./admin-roles";
+import { getAdmin } from "./admin";
 import { splitName } from "./names";
 import { can, type Action } from "./permissions";
+import { getSession, type Session } from "./session-core";
 
-/* La session (ARCHITECTURE.md §3.3) : un cookie sécurisé, lu et vérifié par le serveur à chaque page. */
+export { endSession, getSession, startSession, type Session } from "./session-core";
 
-const COOKIE = "session";
-const DURATION_MS = 14 * 24 * 60 * 60 * 1000;
-
-export interface Session {
-  userId: string;
-  email: string;
-  emailVerified: boolean;
-  superAdmin: boolean;
-}
-
-export async function startSession(idToken: string): Promise<void> {
-  const value = await adminAuth().createSessionCookie(idToken, { expiresIn: DURATION_MS });
-  (await cookies()).set(COOKIE, value, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: DURATION_MS / 1000,
-  });
-}
-
-export async function endSession(): Promise<void> {
-  (await cookies()).delete(COOKIE);
-}
-
-/** La session de la requête en cours, ou `null`. Lue une seule fois par requête. */
-export const getSession = cache(async (): Promise<Session | null> => {
-  const value = (await cookies()).get(COOKIE)?.value;
-  if (!value) return null;
-  try {
-    const claims = await adminAuth().verifySessionCookie(value);
-    return {
-      userId: claims.uid,
-      email: claims.email ?? "",
-      emailVerified: claims.email_verified === true,
-      superAdmin: claims.superAdmin === true,
-    };
-  } catch {
-    // Cookie expiré ou falsifié : comme s'il n'y en avait pas.
-    return null;
-  }
-});
+/* Qui est là, et ce que cette personne peut faire dans un établissement (ARCHITECTURE.md §3.3 et §12). */
 
 export const getCurrentUser = cache(async (): Promise<UserProfile | null> => {
   const session = await getSession();
@@ -91,15 +53,20 @@ export async function requireUser(): Promise<{ session: Session; user: UserProfi
   const user = await getCurrentUser();
   // Un compte supprimé garde un cookie valable : on le ferme, sinon la connexion renverrait ici sans fin.
   if (!user) redirect("/deconnexion");
+  // Compte bloqué, ou connexions fermées par l'administration : le cookie ne vaut plus rien.
+  if (user.blocked || (user.sessionsFrom ?? 0) > session.authTime * 1000 + 999) redirect("/deconnexion");
   return { session, user };
 }
 
-export async function requireSuperAdmin(): Promise<Session> {
-  const session = await getSession();
-  if (!session) redirect("/connexion");
-  if (!session.superAdmin) redirect("/app");
-  return session;
-}
+/** Le rôle que l'administration a choisi d'essayer dans un établissement : « identifiant:rôle ». */
+export const VIEW_AS_COOKIE = "voir-comme";
+
+/** Le rôle essayé dans cet établissement, si c'est bien l'administration qui regarde. */
+export const viewedRole = cache(async (establishmentId: string): Promise<Role | null> => {
+  const [id, role] = ((await cookies()).get(VIEW_AS_COOKIE)?.value ?? "").split(":");
+  if (id !== establishmentId || !ROLES.includes(role as Role)) return null;
+  return (await getAdmin()) ? (role as Role) : null;
+});
 
 export interface Access {
   session: Session;
@@ -111,20 +78,20 @@ export interface Access {
 /** Les droits de la personne connectée dans un établissement, ou `null` si elle n'en est pas membre. */
 export const getAccess = cache(async (establishmentId: string): Promise<Access | null> => {
   const { session, user } = await requireUser();
-  const [establishment, member] = await Promise.all([
+  const [establishment, own] = await Promise.all([
     getEstablishment(establishmentId),
     getMember(establishmentId, session.userId),
   ]);
   if (!establishment) return null;
-  if (member) return { session, user, establishment, member };
   // L'administration ouvre le tableau de bord d'un gérant pour l'aider, avec tous les droits (ARCHITECTURE.md §6.10).
-  if (!session.superAdmin) return null;
-  return {
-    session,
-    user,
-    establishment,
-    member: { userId: session.userId, role: "owner", name: "Administration", email: session.email, addedAt: 0 },
-  };
+  let member = own;
+  if (!member || establishment.deletedAt) {
+    const admin = await getAdmin();
+    if (!admin || !adminCan(admin.role, "establishments.open")) return null;
+    member = { userId: session.userId, role: "owner", name: "Administration", email: session.email, addedAt: 0 };
+  }
+  const role = await viewedRole(establishmentId);
+  return { session, user, establishment, member: role ? { ...member, role } : member };
 });
 
 /** Pour une page : exige d'être membre et d'avoir le droit demandé, sinon retour à la liste. */

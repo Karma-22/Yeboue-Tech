@@ -9,6 +9,8 @@ export interface PanelNavItem {
   path: string;
   label: string;
   icon: React.ReactNode;
+  /** Ce qui attend une réponse derrière ce lien. */
+  count?: number;
 }
 
 /** Le menu du tableau de bord : une colonne sur ordinateur, une rangée qui défile sur téléphone. */
@@ -34,6 +36,12 @@ export function PanelNav({ base, items }: { base: string; items: PanelNavItem[] 
           >
             {item.icon}
             {item.label}
+            {item.count ? (
+              <span className="relative ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-bold text-on-accent tabular-nums">
+                {item.count}
+                <span className="sr-only"> en attente</span>
+              </span>
+            ) : null}
           </Link>
         );
       })}
