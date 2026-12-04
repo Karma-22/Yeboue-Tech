@@ -15,10 +15,12 @@ interface TemplatePageProps {
   data: TemplateData;
   ordering: Ordering;
   shellLabels: ShellLabels;
+  /** Le bandeau du haut : fermé, ou en pause. */
+  notice?: string | null;
 }
 
 /** Une page d'établissement complète : le modèle choisi, sa couleur, et le panier commun à tous. */
-export async function TemplatePage({ template, accent, theme, data, ordering, shellLabels }: TemplatePageProps) {
+export async function TemplatePage({ template, accent, theme, data, ordering, shellLabels, notice = null }: TemplatePageProps) {
   const Component = await loadTemplate(template);
   return (
     <MenuShell
@@ -28,6 +30,7 @@ export async function TemplatePage({ template, accent, theme, data, ordering, sh
       ordering={ordering}
       items={data.categories.flatMap((category) => category.items)}
       labels={shellLabels}
+      closedNotice={notice}
     >
       <ThemeFonts template={template} theme={theme} />
       <Component data={data} />

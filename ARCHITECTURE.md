@@ -351,7 +351,7 @@ Un appareil du personnel qui reçoit les notifications : `userId`, `endpoint`, `
 | `siteErrors` | Une erreur et son nombre de fois. Les adresses, les numéros et les codes en sont retirés |
 | `adminDevices`, `siteErrors`, `platformStats` | Pas sauvegardés : ils se refont tout seuls |
 
-Sur `establishments` : `test` (restaurant d'essai : jamais compté, `noindex`) et `deletedAt` (corbeille). Sur `subscription` : `early` (inscrit avant l'ouverture) et `offered` (période offerte). Sur `users` : `blocked` et `sessionsFrom` (les connexions plus anciennes sont fermées).
+Sur `establishments` : `schedule` et `pausedUntil` (section 6.12), `test` (restaurant d'essai : jamais compté, `noindex`) et `deletedAt` (corbeille). Sur `subscription` : `early` (inscrit avant l'ouverture) et `offered` (période offerte). Sur `users` : `blocked` et `sessionsFrom` (les connexions plus anciennes sont fermées).
 
 ---
 
@@ -443,6 +443,11 @@ Aucune commande n'est enregistrée. Le panier est transformé en texte, et le cl
 - Ouvrir le tableau de bord d'un gérant pour l'aider, chaque ouverture étant inscrite au journal.
 - **Préparer un restaurant pour un client**, puis le lui remettre par `/invitation/{code}` (rôle `owner`, 30 jours, une fois) : il crée son compte avec son propre mot de passe, devient propriétaire, et ses jours d'essai commencent.
 - **Effacer** : `src/lib/db/purge.ts` refuse tout ce qui n'est ni un restaurant de test, ni un établissement resté 30 jours à la corbeille. Un effacement voulu passe par `expectDrop()`, pour que l'alarme ne le prenne pas pour une attaque.
+
+### 6.12 Les heures de commande et la pause
+- **Heures** (`schedule`, `src/lib/orders/hours.ts`, pur et testé) : un créneau par jour, du lundi au dimanche ; une fermeture avant l'ouverture passe minuit (un bar jusqu'à 2 h). Sans heures : à toute heure. Abidjan vit à l'heure universelle : l'heure du serveur est celle du restaurant. Le texte des horaires de la page est fait à partir d'elles, en français et en anglais.
+- **Pause** (`pausedUntil`) : 15 min, 30 min, 1 h, ou jusqu'à ce qu'on rouvre, depuis l'écran des commandes, par toute l'équipe. Elle finit toute seule.
+- **Effet** (`publicView`) : la carte reste lisible, avec un bandeau qui dit quand cela reprend. À table, le panier se remplit, mais `/api/table` refuse l'envoi (`resting`) ; la commande WhatsApp, elle, n'est pas proposée. Le personnel peut toujours ajouter une commande de vive voix.
 
 ### 6.11 Le mode test
 De **vrais** établissements, sur le vrai site et la vraie base, marqués `test`. Leur adresse commence par « essai- ». Dix au plus. On y change le modèle et l'état de l'abonnement d'une touche (`src/lib/billing/test-states.ts`), on y envoie des commandes par le même chemin qu'un téléphone (`joinTab`, `sendTab`, `notifyStaff`), on les remet à zéro, on les efface. Aucune de ces actions ne marche sur un vrai client : c'est la base qui refuse.
@@ -624,6 +629,8 @@ Objectif : moins de 150 Ko hors photos pour la page d'établissement.
 Le navigateur n'a besoin d'un accès direct que pour le temps réel des commandes et des additions. Tout le reste est lu et écrit par le serveur, qui contrôle les droits.
 
 ### Règles Storage
+**Où** (`src/lib/storage/photos.ts`, décidé le 4 décembre 2026, REPONSES.md O.9) : chez **Vercel Blob**, dans un espace **privé**, tant que Firebase n'a pas de forfait Blaze (Google refuse les cartes prépayées) ; chez Firebase Storage ensuite, et toujours sur l'émulateur en local. Le choix se fait tout seul : Vercel dès que `BLOB_READ_WRITE_TOKEN` ou `BLOB_STORE_ID` existe. Une photo a toujours l'adresse du site (`/api/photo/…`) : changer d'endroit, c'est recopier les fichiers sous les mêmes noms, sans toucher à une carte. Vercel gratuit : 1 Go rangé et 1 000 photos ajoutées par mois ; au-delà, il bloque 30 jours. Le compteur (`settings/counters.photos`) s'affiche dans « Santé du site ».
+
 Storage est fermé au navigateur, en lecture comme en écriture. L'envoi passe par le serveur (`/api/upload`), qui vérifie la session, le rôle, le type et la taille du fichier ; la lecture passe par lui aussi (`/api/photo/…`), avec une mise en cache d'un an puisqu'un fichier ne change jamais.
 
 ### Contrôles côté serveur, à chaque action

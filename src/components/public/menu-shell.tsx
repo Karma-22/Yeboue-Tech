@@ -89,11 +89,13 @@ interface MenuShellProps {
   /** Tous les articles de la page, pour retrouver ceux du panier. */
   items: TemplateItem[];
   labels: ShellLabels;
+  /** Fermé, ou en pause : dit au-dessus de la carte quand les commandes reprennent. */
+  closedNotice?: string | null;
   className?: string;
   children: React.ReactNode;
 }
 
-export function MenuShell({ template, accent, theme, ordering, items, labels, className, children }: MenuShellProps) {
+export function MenuShell({ template, accent, theme, ordering, items, labels, closedNotice = null, className, children }: MenuShellProps) {
   const router = useRouter();
   const [cart, setCart] = useState<Record<string, number>>({});
   const [openItem, setOpenItem] = useState<TemplateItem | null>(null);
@@ -205,6 +207,11 @@ export function MenuShell({ template, accent, theme, ordering, items, labels, cl
     <MenuContext.Provider value={context}>
       <div style={vars} className={className}>
         {live && <ThemeFonts template={template} theme={live.theme} />}
+        {closedNotice && (
+          <p role="status" className="relative z-40 px-5 py-3 text-center font-sans text-[0.9375rem] font-semibold [background:var(--button-fill,var(--brand))] text-(--button-ink,var(--on-brand))">
+            {closedNotice}
+          </p>
+        )}
         {children}
 
         {/* La barre du panier, collée en bas dès qu'il contient quelque chose */}

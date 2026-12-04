@@ -1045,9 +1045,62 @@ Le fondateur a demandé les trois lots d'un coup. **Les douze parties de O.2 et 
 
 **À la publication** : les règles Firestore n'ont pas changé, rien à déployer à part le site. Ensuite, le compte administrateur (O.4) : sur le premier appareil, un code arrivera par e-mail. S'il n'arrive pas : `npm run admin -- adresse --prod --code`.
 
+### O.8 Ce qui est fait de la section N (3 décembre 2026)
+
+| N° | Quoi | État |
+|---|---|---|
+| 1 | Les photos | Le fondateur suit les 4 étapes (Blaze, Storage en `us-central1`, rôle « Storage Object Admin », nom du bucket dans Vercel). Le voyant de « Santé du site » contrôle avec ce rôle-là |
+| 8 | Image de partage, page d'erreur, `robots.txt`, `sitemap.xml` | **Faits.** L'image est `src/app/opengraph-image.png` (`node scripts/share-image.mjs` la refait) ; la page d'un restaurant partagée montre sa photo de couverture ; le plan du site liste les cartes en ligne |
+| N.3 | Heures de commande et pause | **Faites** (ARCHITECTURE.md §6.12) : Informations, « Heures de commande » ; Commandes, « Pause » |
+
+**Deux défauts trouvés en essayant, corrigés** :
+- Un compte bloqué une seconde à peine après s'être connecté gardait sa connexion une fois débloqué : Firebase ne date une connexion qu'à la seconde près. La fermeture est maintenant arrondie à la seconde suivante (`src/lib/auth/cutoff.ts`), et débloquer oblige aussi à se reconnecter.
+- Après « Enregistrer », trois formulaires (heures de commande, « J'ai payé », paiement côté administration) pouvaient afficher autre chose que ce qui était choisi : React les vidait. Ils gardent maintenant ce qui est saisi (`useKeptForm`).
+
+**Pourquoi `us-central1` pour les photos** : depuis 2024, seuls trois emplacements américains donnent la part gratuite (5 Go rangés, 100 Go envoyés par mois). En Europe, tout se paie dès le premier Go. La distance ne se sent pas : chaque photo est gardée un an par le navigateur et par le relais de Vercel.
+
+### O.9 Les photos chez Vercel, en attendant une carte bancaire (4 décembre 2026)
+
+Google a refusé la carte prépayée (`OR_CCR_104` : « Les cartes prépayées ne sont pas acceptées »). Le fondateur a choisi de ranger les photos chez **Vercel Blob** en attendant d'ouvrir un compte bancaire.
+
+| Chiffre | Ce que ça veut dire |
+|---|---|
+| **1 Go rangé** | La place totale du magasin, qui ne se vide pas chaque mois. Une photo de plat existe en deux tailles, environ 200 Ko : environ 5 000 plats en photo, tous restaurants réunis |
+| **10 Go envoyés par mois** | Le va-et-vient vers les téléphones. Une photo ne sort du magasin qu'une fois : ensuite, le relais de Vercel et chaque téléphone la gardent un an |
+| **1 000 photos ajoutées par mois** | Les entrées, remises à zéro chaque mois : environ 25 restaurants qui remplissent toute leur carte |
+
+Au-delà, Vercel ne facture pas : il **bloque** les photos 30 jours. « Santé du site » montre où on en est, passe à l'orange à 70 %, au rouge à 90 %.
+
+**Le jour du passage chez Google** : ouvrir Firebase Storage (Blaze avec une vraie carte, `us-central1`, rôle « Storage Object Admin »), recopier les fichiers sous les mêmes noms, retirer l'espace Vercel du projet. Aucune adresse ne change : aucune carte de restaurant n'est à refaire.
+
+**Réglage dans Vercel** : projet, **Storage**, **Create Storage**, **Blob**, accès **Private**, région **Paris**, cocher **Add a read-write token env var**, **Create**. Vercel pose lui-même la clé dans le projet.
+
 ### O.7 Après la page administrateur
 
 On reprend la section N : les photos (Firebase Blaze et Storage), `PUSH_PRIVATE_KEY` dans Vercel, les secrets de la sauvegarde et de l'alarme, le domaine, les pages légales, l'image de partage WhatsApp, `robots.txt` et `sitemap.xml`, les horaires et la pause, puis les essais avec de vrais téléphones. « Santé du site » montre en rouge ce qui manque encore.
+
+---
+
+## P. Graphify et Obsidian : qu'est-ce que ça changerait ? (3 décembre 2026)
+
+### P.1 Graphify
+Un programme en Python (il faut Python 3.11 ou plus, et `uv`). Il lit tout le code et en fait une carte : quel fichier appelle quoi. Pour Claude Code, il s'installe comme une commande, `/graphify`, et ajoute des règles qui poussent l'assistant à consulter la carte avant d'ouvrir les fichiers.
+
+| Ce que ça apporte | Ce que ça coûte |
+|---|---|
+| Sur un très gros projet, l'assistant trouve plus vite où est chaque chose | La carte vieillit à chaque modification : il faut la refaire, sinon elle trompe |
+| Une page qui montre le projet en dessin | Un dossier `graphify-out/` dans le projet, à exclure du dépôt, qui est public |
+| | Ses règles changent la façon de travailler de l'assistant, et peuvent toucher `AGENTS.md` |
+| | Les documents (et non le code) sont analysés par un modèle d'IA ; son service en ligne, lui, enverrait le projet chez un tiers |
+
+**Verdict** : pas maintenant. Le projet compte près de 400 fichiers de code, bien rangés, avec `ARCHITECTURE.md` et `AGENTS.md` : l'assistant y trouve déjà tout en quelques secondes. Le gain serait faible, et une carte périmée ferait plus de mal que de bien.
+
+### P.2 Obsidian
+Une application à part, pour lire et écrire des notes en Markdown. Elle ne s'installe pas dans VS Code, et ne change rien pour Claude Code. Son dépôt `obsidian-skills` apprend seulement à un assistant à écrire dans les formats d'Obsidian.
+
+**Ce que ça apporterait** : un confort de lecture pour `REPONSES.md`, `ARCHITECTURE.md` et les autres notes : sommaire, recherche, liens entre notes, aussi sur téléphone. **Précaution** : ouvrir le projet dans Obsidian y crée un dossier `.obsidian/`, à exclure du dépôt.
+
+**Verdict** : utile si la lecture de ces longs documents est pénible ; sans effet sur le site, sur l'assistant ou sur la vitesse du travail.
 
 ---
 

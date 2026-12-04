@@ -69,8 +69,9 @@ export type CartError = "empty" | "too-large" | "unknown-item" | "unavailable" |
  * Pourquoi une commande n'a pas été prise. La page l'écrit dans la langue du client (shell-labels.ts).
  * « gone » : l'addition vient d'être payée, ou ce téléphone n'en fait plus partie.
  * « already » : quelqu'un d'autre à table vient d'envoyer, il ne reste rien dans le panier.
+ * « resting » : le restaurant est fermé, ou en pause ; le panier est gardé.
  */
-export type OrderProblem = CartError | "too-many" | "unreadable" | "closed" | "no-table" | "locked" | "gone" | "already";
+export type OrderProblem = CartError | "too-many" | "unreadable" | "closed" | "no-table" | "locked" | "gone" | "already" | "resting";
 
 /**
  * Construit les lignes d'une commande à partir du panier envoyé par le

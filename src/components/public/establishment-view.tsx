@@ -68,6 +68,7 @@ export async function EstablishmentView({ page, table, lang }: EstablishmentView
         data={toTemplateData(page, { lang: english ? "en" : "fr", table, path })}
         ordering={ordering}
         shellLabels={SHELL_LABELS[english ? "en" : "fr"]}
+        notice={view.notice?.[english ? "en" : "fr"] ?? null}
       />
     </>
   );

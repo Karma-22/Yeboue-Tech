@@ -3,7 +3,8 @@ import "server-only";
 import type { Light } from "@/components/admin/parts";
 import { getBackupState, getLock, getWatchState } from "@/lib/db/system";
 import { emailHealth, type EmailHealth } from "@/lib/email/health";
-import { adminStorage } from "@/lib/firebase/admin";
+import { getPhotoUsage } from "@/lib/db/platform";
+import { photoPlace, photosReady as reachPhotos, VERCEL_FREE } from "@/lib/storage/photos";
 import { pushPublicKey } from "@/lib/push/notify";
 import { formatDateTime } from "@/lib/utils/format";
 
@@ -36,24 +37,28 @@ const EMAIL_TEXTS: Partial<Record<EmailHealth, [Light, string]>> = {
 
 const HUGE: [Light, string] = ["bad", "Les e-mails ne partent pas."];
 
-/** Le bucket des photos répond-il ? Gardé dix minutes : l'administration se rafraîchit souvent. */
+/** L'espace des photos répond-il ? Gardé dix minutes : l'administration se rafraîchit souvent. */
 let photos: { at: number; state: Promise<boolean> } | null = null;
 function photosReady(): Promise<boolean> {
   const at = Date.now();
-  if (!photos || at - photos.at > HOUR / 6) {
-    photos = {
-      at,
-      state: (async () => {
-        try {
-          const [exists] = await adminStorage().bucket().exists();
-          return exists;
-        } catch {
-          return false;
-        }
-      })(),
-    };
-  }
+  if (!photos || at - photos.at > HOUR / 6) photos = { at, state: reachPhotos() };
   return photos.state;
+}
+
+const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} Mo`;
+
+/** Chez Vercel, ce qui compte : ce qu'on approche des limites gratuites. Au-delà, les photos seraient bloquées 30 jours. */
+async function photoCheck(ready: boolean): Promise<Check> {
+  const name = "Photos";
+  if (!ready) {
+    return { id: "photos", name, light: "bad", text: "L'espace des photos ne répond pas : un restaurant ne peut pas ajouter de photo (REPONSES.md O.9)." };
+  }
+  if (photoPlace() === "firebase") return { id: "photos", name, light: "good", text: "Les photos sont rangées chez Firebase." };
+  const usage = await getPhotoUsage().catch(() => ({ thisMonth: 0, bytes: 0 }));
+  const share = Math.max(usage.thisMonth / VERCEL_FREE.photosPerMonth, usage.bytes / VERCEL_FREE.bytes);
+  const text = `Chez Vercel, gratuit : ${usage.thisMonth} photos ajoutées ce mois-ci sur ${VERCEL_FREE.photosPerMonth}, ${megabytes(usage.bytes)} rangés sur 1 000.`;
+  if (share >= 0.9) return { id: "photos", name, light: "bad", text: `${text} Au-delà, Vercel bloque les photos 30 jours : passez-les chez Firebase.` };
+  return { id: "photos", name, light: share >= 0.7 ? "warning" : "good", text: share >= 0.7 ? `${text} La limite approche.` : text };
 }
 
 const ORDER: Light[] = ["bad", "warning", "off", "good"];
@@ -67,9 +72,7 @@ export async function checkHealth(): Promise<Health> {
     lock
       ? { id: "database", name: "Base de données", light: "bad", text: `Verrouillée le ${formatDateTime(lock.since)} : ${lock.reason} Rien ne s'enregistre plus (REPONSES.md J.6).` }
       : { id: "database", name: "Base de données", light: "good", text: "Elle répond, et elle est ouverte en écriture." },
-    storage
-      ? { id: "photos", name: "Photos", light: "good", text: "Les restaurants peuvent envoyer leurs photos." }
-      : { id: "photos", name: "Photos", light: "bad", text: "Le stockage n'est pas ouvert : un restaurant ne peut pas ajouter de photo (REPONSES.md N.1)." },
+    await photoCheck(storage),
     pushPublicKey()
       ? { id: "push", name: "Notifications", light: "good", text: "Les téléphones peuvent s'inscrire." }
       : { id: "push", name: "Notifications", light: "off", text: "PUSH_PRIVATE_KEY n'est pas réglée : aucun téléphone ne sonne écran éteint." },

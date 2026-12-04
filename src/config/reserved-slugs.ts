@@ -8,6 +8,7 @@ const RESERVED = [
   "admin",
   "acces",
   "acces-admin",
+  "opengraph-image",
   "recu",
   "api",
   "tarifs",

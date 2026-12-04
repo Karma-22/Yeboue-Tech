@@ -40,6 +40,7 @@ import { createZone, deleteZone, getFloor, protectTables, renewTableCode } from 
 import { keepTab, payTab, reopenTab, staffOrder } from "@/lib/db/tabs";
 import { ORDER_STATUSES, ROLES, type Order, type OrderStatus, type Role, type Tab } from "@/lib/db/types";
 import { adminAuth } from "@/lib/firebase/admin";
+import { describeSchedule, isTime, readSchedule } from "@/lib/orders/hours";
 import { buildOrderLines, MAX_LINES, MAX_QUANTITY } from "@/lib/orders/rules";
 import { loadPublicPage } from "@/lib/public/load";
 import { notifyTest, pushPublicKey } from "@/lib/push/notify";
@@ -607,4 +608,47 @@ export async function askHelp(establishmentId: string, _previous: FormState, for
   );
   refresh();
   return { ok: true, message: "Votre question est partie. La réponse s'affichera ici, et vous la recevrez par e-mail." };
+}
+
+/* ——— Heures de commande et pause ——— */
+
+/** Les heures où l'on prend les commandes. En dehors, la carte reste lisible, et rien ne part. */
+export async function saveSchedule(establishmentId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const access = await editor(establishmentId, "page.edit");
+  if (!access) return { message: READ_ONLY };
+  if (formData.get("always") === "on") {
+    await updateEstablishment(establishmentId, { schedule: null });
+    publish(access);
+    return { ok: true, message: "Les commandes sont prises à toute heure." };
+  }
+  const errors: Record<string, string> = {};
+  const days = Array.from({ length: 7 }, (_, day) => {
+    if (formData.get(`open${day}`) !== "on") return null;
+    const slot = { open: String(formData.get(`from${day}`) ?? ""), close: String(formData.get(`to${day}`) ?? "") };
+    if (!isTime(slot.open) || !isTime(slot.close)) errors[`day${day}`] = "Indiquez l'heure d'ouverture et celle de fermeture.";
+    return slot;
+  });
+  if (Object.keys(errors).length > 0) return { errors };
+  const schedule = readSchedule({ days });
+  if (!schedule) return { message: "Ouvrez au moins un jour, ou choisissez « à toute heure »." };
+  await updateEstablishment(establishmentId, { schedule });
+  publish(access);
+  return { ok: true, message: `Enregistré : ${describeSchedule(schedule)}.` };
+}
+
+/** Les choix de la pause, en minutes. 0 : jusqu'à ce qu'on rouvre. */
+const PAUSES = [15, 30, 60, 0];
+const UNTIL_REOPENED_MS = 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * « Pause » : plus de commandes pendant un moment (cuisine débordée, panne de
+ * gaz). Toute l'équipe peut la mettre et la lever, même en plein service.
+ */
+export async function pauseOrders(establishmentId: string, minutes: number | null): Promise<ActionResult> {
+  const access = await assertAccess(establishmentId, "orders.handle");
+  if (minutes !== null && !PAUSES.includes(minutes)) return { ok: false, message: "Durée inconnue." };
+  const pausedUntil = minutes === null ? null : Date.now() + (minutes === 0 ? UNTIL_REOPENED_MS : minutes * 60_000);
+  await updateEstablishment(establishmentId, { pausedUntil });
+  publish(access);
+  return { ok: true };
 }

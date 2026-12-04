@@ -13,6 +13,7 @@ import { isOpen, STATUS_LABELS } from "@/lib/orders/rules";
 import { groupLines, isAlive } from "@/lib/orders/tab";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format";
+import { PauseControl, type Service } from "./orders/pause-control";
 import { PushCard } from "./orders/push-card";
 import { AddDialog, TableDialog, type StaffMenu, type Target } from "./orders/staff-menu";
 import { clock, LoneOrder, plural, summary, TabCard, TONE, type BoardActions } from "./orders/tab-card";
@@ -34,11 +35,13 @@ interface OrdersBoardProps {
   menu: StaffMenu;
   /** La clé qui permet à ce téléphone de recevoir les notifications. `null` : elles ne sont pas réglées sur le serveur. */
   pushKey: string | null;
+  /** La pause en cours, et la fermeture prévue par les horaires. */
+  service: Service;
 }
 
 const LOST = "Le serveur n'a pas répondu : Internet a peut-être coupé. Réessayez.";
 
-export function OrdersBoard({ establishmentId, initial, since: start, menu, pushKey }: OrdersBoardProps) {
+export function OrdersBoard({ establishmentId, initial, since: start, menu, pushKey, service }: OrdersBoardProps) {
   const { orders, setOrders, tabs, setTabs, paidIds, link, lostAt } = useOrders(establishmentId, initial, start);
   const [now, setNow] = useState(start);
   const [rejecting, setRejecting] = useState<Order | null>(null);
@@ -169,11 +172,15 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
         <Badge tone={link === "on" ? "signal" : link === "lost" ? "danger" : "neutral"} dot={link === "on" ? "live" : true}>
           {link === "on" ? "En direct" : link === "lost" ? "Hors connexion" : "Connexion…"}
         </Badge>
-        <Button variant="outline" size="sm" onClick={() => setMuted(!muted)}>
+        <span className="flex flex-wrap gap-2">
+          <PauseControl establishmentId={establishmentId} service={service} />
+          <Button variant="outline" size="sm" onClick={() => setMuted(!muted)}>
           {muted ? <VolumeX aria-hidden="true" className="size-4" /> : <Volume2 aria-hidden="true" className="size-4" />}
           {muted ? "Remettre la sonnerie" : "Couper la sonnerie"}
-        </Button>
+          </Button>
+        </span>
       </div>
+      <PauseControl establishmentId={establishmentId} service={service} banner />
 
       {/* Toute la salle d'un coup d'œil : combien de tables, et combien à encaisser. */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-line bg-surface-raised px-5 py-4">

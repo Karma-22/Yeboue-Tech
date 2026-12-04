@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { can } from "@/lib/auth/permissions";
 import { getAdmin } from "@/lib/auth/admin";
 import { adminCan } from "@/lib/auth/admin-roles";
+import { isClosedSession } from "@/lib/auth/cutoff";
 import { getCurrentUser, getSession } from "@/lib/auth/session";
 import { getMember } from "@/lib/db/establishments";
-import { adminStorage } from "@/lib/firebase/admin";
+import { notePhotoUpload } from "@/lib/db/platform";
+import { savePhoto } from "@/lib/storage/photos";
 
 /*
  * L'envoi d'une photo (ARCHITECTURE.md §17). Le navigateur l'a déjà réduite en
@@ -25,7 +27,7 @@ export async function POST(request: Request) {
   if (!session?.emailVerified) return refuse(401, "Connectez-vous pour envoyer une photo.");
 
   const user = await getCurrentUser();
-  if (!user || user.blocked || (user.sessionsFrom ?? 0) > session.authTime * 1000 + 999) return refuse(401, "Reconnectez-vous pour envoyer une photo.");
+  if (!user || user.blocked || isClosedSession(user.sessionsFrom, session.authTime)) return refuse(401, "Reconnectez-vous pour envoyer une photo.");
 
   const form = await request.formData().catch(() => null);
   const establishmentId = form?.get("establishmentId");
@@ -43,18 +45,19 @@ export async function POST(request: Request) {
     return refuse(403, "Vous n'avez pas le droit de modifier cet établissement.");
   }
 
+  // Les deux tailles sont contrôlées avant d'en ranger une : rien ne reste à moitié envoyé.
+  for (const file of Object.values(files) as Blob[]) {
+    if (!EXTENSIONS[file.type]) return refuse(415, "Seules les images sont acceptées.");
+    if (file.size > MAX_BYTES) return refuse(413, "Cette image est trop lourde.");
+  }
   const id = randomUUID();
   const saved: Record<string, string> = {};
   for (const [size, file] of Object.entries(files) as ["thumb" | "large", Blob][]) {
-    const extension = EXTENSIONS[file.type];
-    if (!extension) return refuse(415, "Seules les images sont acceptées.");
-    if (file.size > MAX_BYTES) return refuse(413, "Cette image est trop lourde.");
-    const path = `establishments/${establishmentId}/${kind}/${id}-${size}.${extension}`;
-    await adminStorage()
-      .bucket()
-      .file(path)
-      .save(Buffer.from(await file.arrayBuffer()), { contentType: file.type, resumable: false });
+    const path = `establishments/${establishmentId}/${kind}/${id}-${size}.${EXTENSIONS[file.type]}`;
+    await savePhoto(path, Buffer.from(await file.arrayBuffer()), file.type);
     saved[size] = `/api/photo/${path}`;
   }
+  // Le compteur du mois, pour « Santé du site ». S'il échoue, la photo, elle, est rangée.
+  await notePhotoUpload(files.thumb.size + files.large.size).catch(() => undefined);
   return Response.json(saved);
 }

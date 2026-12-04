@@ -1,5 +1,6 @@
 import type { PublicPage } from "@/lib/db/public";
 import type { Table } from "@/lib/db/types";
+import { describeSchedule } from "@/lib/orders/hours";
 import { LABELS, TYPE_LABELS, type TemplateData } from "./types";
 
 /** Range les données d'un établissement telles qu'un modèle les attend, dans la langue demandée. */
@@ -21,7 +22,8 @@ export function toTemplateData(
     district: establishment.district,
     city: establishment.city,
     address: establishment.address,
-    hours: establishment.hours,
+    // Les heures de commande, quand le gérant les a données : elles sont toujours justes, et traduites.
+    hours: establishment.schedule ? describeSchedule(establishment.schedule, lang) : establishment.hours,
     phone: establishment.phone,
     whatsapp: establishment.whatsapp,
     logoUrl: establishment.logoUrl,

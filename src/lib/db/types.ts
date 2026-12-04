@@ -1,4 +1,5 @@
 import type { PlanId } from "@/config/plans";
+import type { WeekSchedule } from "@/lib/orders/hours";
 import type { TemplateId } from "@/config/templates";
 import type { PageTheme } from "@/lib/theme/types";
 
@@ -57,8 +58,12 @@ export interface Establishment {
   city: string;
   phone: string;
   whatsapp: string;
-  /** Horaires, en texte libre : « Tous les jours, 11 h – 23 h ». */
+  /** Horaires, en texte libre : « Tous les jours, 11 h – 23 h ». Remplacés par `schedule`, s'il y en a. */
   hours: string;
+  /** Les heures où l'on prend les commandes. Absent ou `null` : à toute heure. */
+  schedule?: WeekSchedule | null;
+  /** « Pause » : plus de commandes jusqu'à cet instant (cuisine débordée, panne de gaz). */
+  pausedUntil?: number | null;
   logoUrl: string | null;
   coverUrl: string | null;
   template: TemplateId;

@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { recordPayment } from "@/app/admin/paiements/actions";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormNotice } from "@/components/ui/form-notice";
 import { Input, Select } from "@/components/ui/input";
+import { useKeptForm } from "@/components/ui/use-kept-form";
 import { PLAN_IDS, type PlanId } from "@/config/plans";
 import { DURATIONS, quote } from "@/lib/billing/quote";
 import { METHOD_LABELS, type Catalog } from "@/lib/settings/types";
@@ -13,7 +14,7 @@ import { formatPrice } from "@/lib/utils/format";
 
 /** Enregistrer un paiement reçu : l'offre, la durée, le montant. L'abonnement est prolongé d'autant. */
 export function PaymentForm({ establishmentId, plan: initialPlan, catalog }: { establishmentId: string; plan: PlanId; catalog: Catalog }) {
-  const [state, action, pending] = useActionState(recordPayment, {});
+  const { state, pending, onSubmit } = useKeptForm(recordPayment);
   const [plan, setPlan] = useState<PlanId>(initialPlan);
   const [months, setMonths] = useState<number>(1);
   // Le montant suit l'offre et la durée, tant qu'il n'a pas été corrigé à la main.
@@ -21,7 +22,7 @@ export function PaymentForm({ establishmentId, plan: initialPlan, catalog }: { e
   const price = quote(catalog, plan, months);
 
   return (
-    <form action={action} className="grid gap-4 sm:grid-cols-2" noValidate>
+    <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2" noValidate>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <Field label="Offre" error={state.errors?.plan}>
         <Select name="plan" value={plan} onChange={(event) => setPlan(event.target.value as PlanId)}>

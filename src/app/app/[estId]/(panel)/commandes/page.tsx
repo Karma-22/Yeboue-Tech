@@ -12,6 +12,8 @@ import { getCatalog } from "@/lib/settings/load";
 import { listOrdersSince } from "@/lib/db/orders";
 import { listOpenTabs } from "@/lib/db/tabs";
 import { loadPublicPage } from "@/lib/public/load";
+import { closedNow, closedText } from "@/lib/orders/hours";
+import type { Establishment } from "@/lib/db/types";
 import { pushPublicKey } from "@/lib/push/notify";
 
 export const metadata: Metadata = { title: "Commandes" };
@@ -39,6 +41,16 @@ async function staffMenu(slug: string): Promise<StaffMenu> {
           .map(({ id, name, price, available }) => ({ id, name, price: price ?? 0, available })),
       }))
       .filter((category) => category.items.length > 0),
+  };
+}
+
+/** La pause, et la fermeture prévue par les horaires, à cet instant. */
+function serviceState(establishment: Establishment) {
+  const now = Date.now();
+  const closed = closedNow(establishment, now);
+  return {
+    pausedUntil: closed?.reason === "pause" ? (closed.until ?? 0) : null,
+    hours: closed?.reason === "hours" ? closedText(closed, now) : null,
   };
 }
 
@@ -71,7 +83,7 @@ export default async function OrdersPage({ params }: PageProps<"/app/[estId]/com
   return (
     <>
       <PageHeader title="Commandes" description="Gardez cette page ouverte pendant le service : les commandes s'y affichent toutes seules." />
-      <OrdersBoard establishmentId={estId} initial={{ orders, tabs }} since={since} menu={menu} pushKey={pushPublicKey()} />
+      <OrdersBoard establishmentId={estId} initial={{ orders, tabs }} since={since} menu={menu} pushKey={pushPublicKey()} service={serviceState(establishment)} />
     </>
   );
 }

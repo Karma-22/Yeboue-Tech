@@ -1,7 +1,7 @@
-import { adminStorage } from "@/lib/firebase/admin";
+import { readPhoto } from "@/lib/storage/photos";
 
 /*
- * Sert une photo rangée dans Storage. Chaque fichier a un nom unique et ne
+ * Sert une photo, où qu'elle soit rangée (src/lib/storage/photos.ts). Chaque fichier a un nom unique et ne
  * change jamais : le navigateur et les relais peuvent le garder un an.
  */
 
@@ -12,11 +12,13 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/phot
   if (!PATH.test(path)) return new Response(null, { status: 404 });
 
   try {
-    const [content] = await adminStorage().bucket().file(path).download();
-    return new Response(new Uint8Array(content), {
+    const content = await readPhoto(path);
+    if (!content) return new Response(null, { status: 404 });
+    return new Response(content, {
       headers: {
         "Content-Type": path.endsWith(".webp") ? "image/webp" : "image/jpeg",
         "Cache-Control": "public, max-age=31536000, immutable",
+        "CDN-Cache-Control": "public, max-age=31536000, immutable",
       },
     });
   } catch {

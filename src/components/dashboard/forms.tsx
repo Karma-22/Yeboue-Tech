@@ -261,7 +261,7 @@ export function InformationForm({ establishment }: { establishment: Establishmen
         <Field label="Adresse" optional error={state.errors?.address}>
           <Input name="address" defaultValue={value("address")} placeholder="Rue des Jardins, près de la pharmacie" />
         </Field>
-        <Field label="Horaires" optional error={state.errors?.hours}>
+        <Field label="Horaires" hint="Remplacés sur votre page par vos heures de commande, si vous les donnez ci-dessous." optional error={state.errors?.hours}>
           <Input name="hours" defaultValue={value("hours")} placeholder="Tous les jours, 11 h – 23 h" />
         </Field>
         <Field label="Quartier" error={state.errors?.district}>

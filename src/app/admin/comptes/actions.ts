@@ -6,6 +6,7 @@ import { trace } from "@/lib/admin/log";
 import { requireAdmin } from "@/lib/auth/admin";
 import { roleOfClaims } from "@/lib/auth/admin-roles";
 import { issueCode } from "@/lib/auth/codes";
+import { sessionsCutoff } from "@/lib/auth/cutoff";
 import { listMembershipsOf, removeMember } from "@/lib/db/establishments";
 import { purgeUser, PurgeRefusedError } from "@/lib/db/purge";
 import { getUser, updateUser } from "@/lib/db/users";
@@ -51,7 +52,7 @@ export async function closeSessions(userId: string): Promise<Result> {
   const target = await ordinary(userId);
   if ("problem" in target) return { ok: false, message: target.problem };
   await adminAuth().revokeRefreshTokens(userId);
-  await updateUser(userId, { sessionsFrom: Date.now() });
+  await updateUser(userId, { sessionsFrom: sessionsCutoff(Date.now()) });
   await trace(admin, { action: "Connexions fermées", targetId: userId, details: target.user.email ?? userId });
   refresh();
   return { ok: true, message: "Ses connexions sont fermées." };
@@ -63,8 +64,8 @@ export async function setBlocked(userId: string, blocked: boolean): Promise<Resu
   if ("problem" in target) return { ok: false, message: target.problem };
   await adminAuth().updateUser(userId, { disabled: blocked });
   if (blocked) await adminAuth().revokeRefreshTokens(userId);
-  // Débloqué plus tard, il devra se reconnecter : ses connexions d'avant ne reviennent pas.
-  await updateUser(userId, { blocked, ...(blocked ? { sessionsFrom: Date.now() } : {}) });
+  // Bloqué puis débloqué, il devra se reconnecter : ses connexions d'avant ne reviennent pas.
+  await updateUser(userId, { blocked, sessionsFrom: sessionsCutoff(Date.now()) });
   await trace(admin, { action: blocked ? "Compte bloqué" : "Compte débloqué", targetId: userId, details: target.user.email ?? userId });
   refresh();
   return { ok: true };

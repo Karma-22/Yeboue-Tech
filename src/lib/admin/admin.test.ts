@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ADMIN_RIGHTS, adminCan, roleOfClaims, TEAM_ROLES } from "@/lib/auth/admin-roles";
+import { isClosedSession, sessionsCutoff } from "@/lib/auth/cutoff";
 import { durationDiscount, promoProblem, quote } from "@/lib/billing/quote";
 import { extendPeriod, startTrial, subscriptionState } from "@/lib/billing/subscription";
 import { TEST_STATES, testSubscription } from "@/lib/billing/test-states";
@@ -42,6 +43,20 @@ describe("les droits dans l'administration", () => {
     expect(roleOfClaims({ adminRole: "founder" })).toBeNull();
     expect(roleOfClaims({ adminRole: "sales" })).toBe("sales");
     expect(roleOfClaims({ superAdmin: true, adminRole: "sales" })).toBe("founder");
+  });
+});
+
+describe("fermer les connexions d'un compte", () => {
+  it("ferme aussi une connexion ouverte dans la même seconde, juste avant", () => {
+    const login = Date.UTC(2026, 11, 3, 16, 11, 51, 400);
+    const cutoff = sessionsCutoff(login + 500);
+    expect(isClosedSession(cutoff, Math.floor(login / 1000))).toBe(true);
+  });
+
+  it("laisse passer la connexion suivante, une seconde plus tard", () => {
+    const cutoff = sessionsCutoff(Date.UTC(2026, 11, 3, 16, 11, 52, 0));
+    expect(isClosedSession(cutoff, Date.UTC(2026, 11, 3, 16, 11, 53) / 1000)).toBe(false);
+    expect(isClosedSession(undefined, 0)).toBe(false);
   });
 });
 

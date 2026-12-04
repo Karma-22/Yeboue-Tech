@@ -126,6 +126,29 @@ export async function saveAdminFile(id: string, patch: Partial<AdminFile>): Prom
   await files().doc(id).set(patch, { merge: true });
 }
 
+/* ——— Les photos ——— */
+
+const counters = () => db().collection("settings").doc("counters");
+
+export interface PhotoUsage {
+  /** Les photos ajoutées ce mois-ci. */
+  thisMonth: number;
+  /** Ce que pèsent toutes les photos ajoutées depuis le début, en octets. */
+  bytes: number;
+}
+
+/** Une photo de plus (ses deux tailles) : pour voir venir les limites gratuites de Vercel. */
+export async function notePhotoUpload(bytes: number): Promise<void> {
+  await assertWritable();
+  const month = new Date().toISOString().slice(0, 7);
+  await counters().set({ photos: { [month]: FieldValue.increment(1), bytes: FieldValue.increment(bytes) } }, { merge: true });
+}
+
+export async function getPhotoUsage(): Promise<PhotoUsage> {
+  const photos = ((await counters().get()).data()?.photos ?? {}) as Record<string, number>;
+  return { thisMonth: photos[new Date().toISOString().slice(0, 7)] ?? 0, bytes: photos.bytes ?? 0 };
+}
+
 /* ——— Les erreurs du site ——— */
 
 const MAX_ERRORS = 200;

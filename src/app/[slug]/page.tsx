@@ -16,6 +16,11 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
     title: { absolute: establishment.name },
     description: establishment.description || `${TYPE_LABELS[establishment.type].fr} — ${place}. La carte en ligne.`,
     robots: establishment.published && !establishment.test ? undefined : { index: false },
+    openGraph: {
+      title: establishment.name,
+      description: establishment.description || `${TYPE_LABELS[establishment.type].fr} — ${place}. La carte en ligne.`,
+      ...(establishment.coverUrl ? { images: [{ url: establishment.coverUrl }] } : {}),
+    },
   };
 }
 

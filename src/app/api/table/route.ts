@@ -62,7 +62,8 @@ async function answer(request: Request): Promise<Answer> {
   const asked = parsed.data;
 
   const page = await loadPublicPage(asked.slug);
-  if (!page || publicView(page.establishment, true, await getCatalog()).ordering !== "table") return refuse("closed");
+  const view = page ? publicView(page.establishment, true, await getCatalog()) : null;
+  if (!page || view?.ordering !== "table") return refuse("closed");
   // Le code de la table est dans son QR Code : sans lui, on ne s'assoit pas.
   const table = findTable(page.tables, asked.ref);
   if (!table) return refuse("no-table");
@@ -92,6 +93,9 @@ async function answer(request: Request): Promise<Answer> {
           : await leaveTab(seat, asked.tabId, device);
     return result ? { ok: true, kind: "in", tab: result, device } : refuse("gone");
   }
+
+  // Fermé, ou en pause : le panier est gardé, rien ne part.
+  if (view.closed) return refuse("resting");
 
   // Un envoi sonne dans un restaurant : le frein est plus serré.
   const brakes: [string, number][] = [

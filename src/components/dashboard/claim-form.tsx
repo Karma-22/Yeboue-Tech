@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { checkPromo, claimPayment } from "@/app/app/[estId]/actions";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormNotice } from "@/components/ui/form-notice";
 import { Input, Select } from "@/components/ui/input";
+import { useKeptForm } from "@/components/ui/use-kept-form";
 import { PLAN_IDS, type PlanId } from "@/config/plans";
 import { DURATIONS, quote } from "@/lib/billing/quote";
 import { METHOD_LABELS, type Catalog, type PayMethod } from "@/lib/settings/types";
@@ -23,7 +24,7 @@ interface ClaimFormProps {
 
 /** Payer : choisir l'offre et la durée, voir le prix exact et où l'envoyer, puis l'annoncer. */
 export function ClaimForm({ establishmentId, plan: initialPlan, catalog, payTo, motive }: ClaimFormProps) {
-  const [state, action, pending] = useActionState(claimPayment.bind(null, establishmentId), {});
+  const { state, pending, onSubmit } = useKeptForm(claimPayment.bind(null, establishmentId));
   const [plan, setPlan] = useState<PlanId>(initialPlan);
   const [months, setMonths] = useState<number>(1);
   const [method, setMethod] = useState<PayMethod>(payTo[0]?.method ?? "wave");
@@ -41,7 +42,7 @@ export function ClaimForm({ establishmentId, plan: initialPlan, catalog, payTo, 
   const number = payTo.find((entry) => entry.method === method)?.number ?? "";
 
   return (
-    <form action={action} className="grid gap-5" noValidate>
+    <form onSubmit={onSubmit} className="grid gap-5" noValidate>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Offre" error={state.errors?.plan}>
           <Select name="plan" value={plan} onChange={(event) => setPlan(event.target.value as PlanId)}>

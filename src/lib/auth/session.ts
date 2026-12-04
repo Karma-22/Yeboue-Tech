@@ -8,6 +8,7 @@ import { ROLES, type Establishment, type Member, type Role, type UserProfile } f
 import { createUser, getUser } from "@/lib/db/users";
 import { adminAuth } from "@/lib/firebase/admin";
 import { adminCan } from "./admin-roles";
+import { isClosedSession } from "./cutoff";
 import { getAdmin } from "./admin";
 import { splitName } from "./names";
 import { can, type Action } from "./permissions";
@@ -54,7 +55,7 @@ export async function requireUser(): Promise<{ session: Session; user: UserProfi
   // Un compte supprimé garde un cookie valable : on le ferme, sinon la connexion renverrait ici sans fin.
   if (!user) redirect("/deconnexion");
   // Compte bloqué, ou connexions fermées par l'administration : le cookie ne vaut plus rien.
-  if (user.blocked || (user.sessionsFrom ?? 0) > session.authTime * 1000 + 999) redirect("/deconnexion");
+  if (user.blocked || isClosedSession(user.sessionsFrom, session.authTime)) redirect("/deconnexion");
   return { session, user };
 }
 
