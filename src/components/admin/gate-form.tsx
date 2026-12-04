@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormNotice } from "@/components/ui/form-notice";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import type { FormState } from "@/lib/validation/forms";
 
 /** Ouvrir l'administration : le mot de passe sur un appareil connu, sinon le code reçu par e-mail. */
@@ -21,7 +22,7 @@ export function GateForm({ password: startWithPassword }: { password: boolean })
     return (
       <form action={passwordAction} className="mt-8 grid gap-4" noValidate>
         <Field label="Votre mot de passe">
-          <Input name="password" type="password" autoComplete="current-password" required />
+          <PasswordInput name="password" autoComplete="current-password" required />
         </Field>
         <FormNotice state={password} />
         <Button type="submit" size="lg" loading={confirming}>

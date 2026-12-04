@@ -58,6 +58,7 @@
   --animate-accordion-down: accordion-down 260ms var(--ease-emphasized) both;
   --animate-accordion-up: accordion-up 200ms var(--ease-in) both;
   --animate-rise: rise 800ms var(--ease-emphasized) both;
+  --animate-eye-look: eye-look 700ms var(--ease-emphasized) 180ms both;
 
   @keyframes overlay-in {
     from {
@@ -114,6 +115,15 @@
     }
     to {
       height: 0;
+    }
+  }
+  /* L'œil du mot de passe s'ouvre : la pupille regarde à gauche, à droite, puis revient. */
+  @keyframes eye-look {
+    35% {
+      transform: translateX(-1.4px);
+    }
+    70% {
+      transform: translateX(1.4px);
     }
   }
   /* Entrée du haut de page : le contenu monte légèrement en apparaissant. */

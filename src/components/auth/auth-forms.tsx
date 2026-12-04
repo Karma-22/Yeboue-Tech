@@ -6,6 +6,7 @@ import { requestPasswordReset, resetPassword, signIn, signUp } from "@/app/(auth
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import type { FormState } from "@/lib/validation/forms";
 
 const EMPTY: FormState = {};
@@ -58,7 +59,7 @@ export function SignUpForm() {
         <Input name="email" type="email" autoComplete="email" defaultValue={state.values?.email} required />
       </Field>
       <Field label="Mot de passe" hint="Au moins 8 caractères." error={state.errors?.password}>
-        <Input name="password" type="password" autoComplete="new-password" required />
+        <PasswordInput name="password" autoComplete="new-password" required />
       </Field>
       <Notice state={state} />
       <Button type="submit" size="lg" block loading={pending}>
@@ -76,7 +77,7 @@ export function SignInForm() {
         <Input name="email" type="email" autoComplete="email" defaultValue={state.values?.email} required />
       </Field>
       <Field label="Mot de passe" error={state.errors?.password}>
-        <Input name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput name="password" autoComplete="current-password" required />
       </Field>
       <Notice state={state} />
       <Button type="submit" size="lg" block loading={pending}>
@@ -122,7 +123,7 @@ export function ResetForm({ email }: { email: string }) {
         />
       </Field>
       <Field label="Nouveau mot de passe" hint="Au moins 8 caractères." error={state.errors?.password}>
-        <Input name="password" type="password" autoComplete="new-password" required />
+        <PasswordInput name="password" autoComplete="new-password" required />
       </Field>
       <Notice state={state} />
       <Button type="submit" size="lg" block loading={pending}>
