@@ -39,11 +39,40 @@ export interface BoardActions {
   pay: (tab: Tab) => void;
   keep: (tab: Tab) => void;
   addTo: (tab: Tab) => void;
+  /** Les boutons que ce poste a le droit de toucher (ARCHITECTURE.md §2). */
+  may: (to: OrderStatus) => boolean;
+}
+
+/** Les plats d'une commande, et les remarques. `tab` : pour dire à qui est chaque plat, quand ils sont plusieurs. */
+export function Dishes({ order, tab }: { order: Order; tab: Tab | null }) {
+  const many = tab !== null && ranked(tab).length > 1;
+  return (
+    <>
+      <ul className="mt-3 grid gap-1.5">
+        {groupLines(order.lines).map((line) => (
+          <li key={`${line.itemId}/${line.price}/${line.added}`} className="flex items-baseline gap-2.5">
+            <span className="shrink-0 font-display font-bold tabular-nums">{line.quantity} ×</span>
+            <span className="min-w-0 break-words">
+              {line.name}
+              {line.added && <span className="ml-2 rounded-xs bg-warning px-1.5 py-0.5 text-xs font-semibold text-ink">ajouté</span>}
+            </span>
+            {many && order.by === "guest" && (
+              <span className="ml-auto shrink-0 text-right text-sm text-fg-muted">{line.who.map((who) => guestName(tab, who, words)).join(", ")}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {(order.notes && order.notes.length > 0 ? order.notes : order.note ? [{ who: "", text: order.note }] : []).map((note, index) => (
+        <p key={index} className="mt-3 rounded-md bg-warning-soft px-3 py-2 text-sm font-medium break-words text-warning-text">
+          {many && note.who ? `${guestName(tab, note.who, words)} : ` : ""}« {note.text} »
+        </p>
+      ))}
+    </>
+  );
 }
 
 /** Une commande : ses plats, pour qui, les remarques, et ses boutons. `tab` : pour les prénoms. */
 export function OrderRound({ order, tab, now, title, actions }: { order: Order; tab: Tab | null; now: number; title: string | null; actions: BoardActions }) {
-  const many = tab !== null && ranked(tab).length > 1;
   const open = isOpen(order.status);
   const badge = (
     <Badge tone={TONE[order.status]} dot={order.status === "new" ? "live" : false}>
@@ -66,63 +95,52 @@ export function OrderRound({ order, tab, now, title, actions }: { order: Order; 
   return (
     <div>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm text-fg-muted">
-          {title && <span className="mr-2 rounded-xs bg-warning px-1.5 py-0.5 font-semibold text-ink">{title}</span>}
-          {since(order.createdAt, now)}
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted">
+          {title && <span className="rounded-xs bg-warning px-1.5 py-0.5 font-semibold whitespace-nowrap text-ink">{title}</span>}
+          <span className="whitespace-nowrap">{since(order.createdAt, now)}</span>
         </p>
         {badge}
       </div>
       {order.status === "new" && order.nudgedAt && (
         <p className="mt-1 text-sm font-semibold text-danger-text">Le client relance ({clock(order.nudgedAt)})</p>
       )}
-      <ul className="mt-3 grid gap-1.5">
-        {groupLines(order.lines).map((line) => (
-          <li key={`${line.itemId}/${line.price}/${line.added}`} className="flex items-baseline gap-2.5">
-            <span className="shrink-0 font-display font-bold tabular-nums">{line.quantity} ×</span>
-            <span className="min-w-0">
-              {line.name}
-              {line.added && <span className="ml-2 rounded-xs bg-warning px-1.5 py-0.5 text-xs font-semibold text-ink">ajouté</span>}
-            </span>
-            {many && order.by === "guest" && (
-              <span className="ml-auto shrink-0 text-right text-sm text-fg-muted">{line.who.map((who) => guestName(tab, who, words)).join(", ")}</span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {(order.notes && order.notes.length > 0 ? order.notes : order.note ? [{ who: "", text: order.note }] : []).map((note, index) => (
-        <p key={index} className="mt-3 rounded-md bg-warning-soft px-3 py-2 text-sm font-medium text-warning-text">
-          {many && note.who ? `${guestName(tab, note.who, words)} : ` : ""}« {note.text} »
-        </p>
-      ))}
-      <div className="mt-4 flex gap-2">
-        {order.status === "new" && (
-          <>
-            <Button variant="outline" disabled={actions.pending} onClick={() => actions.reject(order)}>
-              Refuser
-            </Button>
-            <Button className="flex-1" disabled={actions.pending} onClick={() => actions.advance(order, "accepted")}>
-              Accepter
-            </Button>
-          </>
-        )}
-        {order.status === "accepted" && (
-          <>
-            <Button variant="outline" disabled={actions.pending} onClick={() => actions.advance(order, "cancelled")}>
-              Annuler
-            </Button>
-            <Button variant="secondary" className="flex-1" disabled={actions.pending} onClick={() => actions.advance(order, "ready")}>
-              Prête
-            </Button>
-          </>
-        )}
-        {order.status === "ready" && (
-          <Button variant="secondary" className="flex-1" disabled={actions.pending} onClick={() => actions.advance(order, "served")}>
-            Servie
-          </Button>
-        )}
-      </div>
+      <Dishes order={order} tab={tab} />
+      <OrderButtons order={order} actions={actions} />
     </div>
   );
+}
+
+/** Les gestes sur une commande, selon son état et le poste de celui qui regarde. */
+export function OrderButtons({ order, actions }: { order: Order; actions: BoardActions }) {
+  const { may, pending } = actions;
+  const buttons = [
+    order.status === "new" && may("rejected") && (
+      <Button key="refuser" variant="outline" disabled={pending} onClick={() => actions.reject(order)}>
+        Refuser
+      </Button>
+    ),
+    order.status === "new" && may("accepted") && (
+      <Button key="accepter" className="flex-1" disabled={pending} onClick={() => actions.advance(order, "accepted")}>
+        Accepter
+      </Button>
+    ),
+    order.status === "accepted" && may("cancelled") && (
+      <Button key="annuler" variant="outline" disabled={pending} onClick={() => actions.advance(order, "cancelled")}>
+        Annuler
+      </Button>
+    ),
+    order.status === "accepted" && may("ready") && (
+      <Button key="prete" variant="secondary" className="flex-1" disabled={pending} onClick={() => actions.advance(order, "ready")}>
+        Prête
+      </Button>
+    ),
+    order.status === "ready" && may("served") && (
+      <Button key="servie" variant="secondary" className="flex-1" disabled={pending} onClick={() => actions.advance(order, "served")}>
+        Servie
+      </Button>
+    ),
+  ].filter(Boolean);
+  return buttons.length > 0 ? <div className="mt-4 flex gap-2">{buttons}</div> : null;
 }
 
 /** « Partager » : la part de chacun, ou des parts égales. Le seul endroit où un nombre de personnes sert. */
@@ -189,11 +207,11 @@ export function TabCard({ tab, orders, now, compact = false, actions }: { tab: T
       {tab.strangers && (
         <div className="mt-3 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-text">
           <p className="font-semibold">De nouveaux clients sont arrivés à cette table. Cette addition est-elle payée ?</p>
-          <div className="mt-2.5 flex gap-2">
-            <Button size="sm" variant="secondary" disabled={actions.pending} onClick={() => actions.pay(tab)}>
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <Button variant="secondary" disabled={actions.pending} onClick={() => actions.pay(tab)}>
               Oui, payée
             </Button>
-            <Button size="sm" variant="outline" disabled={actions.pending} onClick={() => actions.keep(tab)}>
+            <Button variant="outline" disabled={actions.pending} onClick={() => actions.keep(tab)}>
               Pas encore
             </Button>
           </div>
@@ -221,20 +239,22 @@ export function TabCard({ tab, orders, now, compact = false, actions }: { tab: T
           <Split tab={tab} orders={orders} />
         </div>
       )}
+      {/* Le total et « Payée » d'abord, puis les deux gestes de la salle : sur un téléphone, rien ne se casse en deux. */}
       <div className="mt-auto pt-4">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3">
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" aria-expanded={split} onClick={() => setSplit(!split)}>
-              Partager
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => actions.addTo(tab)}>
-              + Ajouter
+        <div className="grid gap-3 border-t border-line pt-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-display text-xl font-bold tabular-nums">{formatPrice(tab.total)}</span>
+            <Button variant="secondary" disabled={actions.pending} onClick={() => actions.pay(tab)}>
+              Payée
             </Button>
           </div>
-          <div className="ml-auto flex items-center gap-3">
-            <span className="font-display text-xl font-bold tabular-nums">{formatPrice(tab.total)}</span>
-            <Button size="sm" variant="secondary" disabled={actions.pending} onClick={() => actions.pay(tab)}>
-              Payée
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" aria-expanded={split} onClick={() => setSplit(!split)}>
+              Partager
+            </Button>
+            <Button variant="outline" onClick={() => actions.addTo(tab)}>
+              <Plus aria-hidden="true" className="size-4" />
+              Ajouter
             </Button>
           </div>
         </div>

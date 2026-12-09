@@ -437,9 +437,13 @@ describe("le personnel", () => {
     const added = (await staffOrder(seat, koffi.tab.id, id, beer))!;
     expect(added.order).toMatchObject({ status: "accepted", by: "staff", tableLabel: seat.tableLabel, lines: [{ who: SHARED, quantity: 2 }] });
     expect(added.tab).toMatchObject({ total: 6000, dishes: 3 });
+    expect(added.repeated).toBe(false);
     expect(await stats()).toMatchObject({ orders: before.orders + 1, revenue: before.revenue + 2000 });
     // Renvoyé parce que la réponse s'est perdue : rien en double.
-    expect((await staffOrder(seat, koffi.tab.id, id, beer))!.tab.total).toBe(6000);
+    const again = (await staffOrder(seat, koffi.tab.id, id, beer))!;
+    expect(again.tab.total).toBe(6000);
+    // Rien ne sonne une deuxième fois en cuisine.
+    expect(again.repeated).toBe(true);
     expect((await stats()).orders).toBe(before.orders + 1);
   });
 

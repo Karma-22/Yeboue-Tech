@@ -47,7 +47,10 @@ Une seule base de code, un seul hébergement, une seule base de données. Chaque
 
 | Action | Propriétaire | Gérant | Serveur | Cuisine |
 |---|:-:|:-:|:-:|:-:|
-| Voir et traiter les commandes | ✓ | ✓ | ✓ | ✓ |
+| Voir les commandes, mettre en pause | ✓ | ✓ | ✓ | ✓ |
+| Accepter, refuser, dire « Prête », annuler | ✓ | ✓ | ✓¹ | ✓ |
+| Dire « Servie » | ✓ | ✓ | ✓ | |
+| Prendre une commande de vive voix, encaisser | ✓ | ✓ | ✓ | |
 | Marquer un plat en rupture | ✓ | ✓ | ✓ | ✓ |
 | Modifier le menu | ✓ | ✓ | | |
 | Modifier la page (modèle, couleur, horaires) | ✓ | ✓ | | |
@@ -56,6 +59,10 @@ Une seule base de code, un seul hébergement, une seule base de données. Chaque
 | Inviter ou retirer un membre | ✓ | | | |
 | Payer, changer d'offre | ✓ | | | |
 | Supprimer l'établissement | ✓ | | | |
+
+¹ Seulement si l'équipe n'a aucun compte « Cuisine » : quelqu'un doit bien répondre aux commandes. Le serveur voit alors l'écran complet, comme le gérant.
+
+Ces gestes, et qui reçoit quelle notification, sont des règles pures dans `src/lib/orders/stations.ts`. Le serveur les vérifie à chaque action ; l'écran n'en montre que les boutons permis (§6.6).
 
 Un compte peut appartenir à plusieurs établissements, avec un rôle différent dans chacun.
 
@@ -420,6 +427,11 @@ La réduction côté navigateur évite d'envoyer 5 Mo sur une connexion lente et
 6. **« + Ajouter » et « + Table »** : ce qui est commandé de vive voix entre dans la même addition, même à une table où personne n'a de téléphone. Sans cela, le total serait faux.
 7. **« Payée »** ferme l'addition et efface les prénoms ; la table redevient libre. Touchée par erreur : « Rouvrir » (15 minutes). Une commande pas encore servie reste affichée jusqu'à « Servie ».
 8. Le personnel fait avancer la commande d'un geste. Chaque changement est horodaté.
+9. **Un écran par poste** (décidé le 9 décembre 2026), à la même adresse :
+   - **Cuisine** : des bons de commande, sans aucun prix. « Nouvelles » (Accepter, Refuser), « En préparation » (Prête, Annuler), puis « Prêtes » qui attendent le serveur, sans bouton. Elle ne voit ni « Payée », ni « + Ajouter », ni « + Table ».
+   - **Serveur** : « À servir » en tête (les commandes prêtes, avec « Servie »), puis les additions avec « + Ajouter », « Partager » et « Payée », et « + Table ». Il voit où en est chaque commande, sans pouvoir l'accepter ni la dire prête.
+   - **Propriétaire et gérant** : tout, comme avant. Un serveur aussi, quand l'équipe n'a pas de compte « Cuisine ».
+10. **Qui est prévenu** : une commande d'un client (nouvelle, complétée, relancée, annulée) sonne en cuisine et chez le propriétaire et le gérant ; chez tout le monde s'il n'y a personne en cuisine. Une commande prise de vive voix prévient les mêmes, sauf celui qui l'a prise. « Prête » prévient les serveurs ; le propriétaire et le gérant s'il n'y a pas de serveur. Sur l'écran ouvert, la cuisine entend la sonnerie qui insiste ; le serveur entend une note à chaque plat prêt.
 
 ### 6.7 Commande à emporter par WhatsApp
 Aucune commande n'est enregistrée. Le panier est transformé en texte, et le client est envoyé vers `wa.me/{numéro}` avec le message prérempli. Seul un compteur de statistiques est incrémenté.
@@ -542,11 +554,13 @@ Les données ne sont jamais supprimées automatiquement. Un paiement remet tout 
 | État (`status`) | Qui le déclenche | Ce que voit le client |
 |---|---|---|
 | `new` | Le client valide | « Commande envoyée » |
-| `accepted` | Le personnel | « En préparation » |
-| `ready` | Le personnel | « Prête » |
-| `served` | Le personnel | « Bon appétit » |
-| `rejected` | Le personnel, avec un motif | « Commande refusée » et le motif |
-| `cancelled` | Le client tant qu'elle est `new`, le personnel une fois acceptée | « Commande annulée » |
+| `accepted` | La cuisine | « En préparation » |
+| `ready` | La cuisine | « Prête » |
+| `served` | Le serveur | « Bon appétit » |
+| `rejected` | La cuisine, avec un motif | « Commande refusée » et le motif |
+| `cancelled` | Le client tant qu'elle est `new`, la cuisine une fois acceptée | « Commande annulée » |
+
+Le propriétaire et le gérant peuvent tout faire (§2).
 
 On n'avance que dans le sens des flèches ; le serveur refuse tout autre changement.
 

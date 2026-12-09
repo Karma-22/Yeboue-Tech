@@ -92,17 +92,18 @@ export function AddDialog({ establishmentId, menu, target, onClose, onAdded }: A
               <ul className="divide-y divide-line">
                 {category.items.map((item) => (
                   <li key={item.id} className="flex items-center gap-2">
+                    {/* Le prix sous le nom : sur un petit téléphone, le nom garde toute la place et ne se coupe pas. */}
                     <button
                       type="button"
                       disabled={!item.available}
                       onClick={() => change(item.id, 1)}
-                      className="flex min-h-13 min-w-0 flex-1 items-center justify-between gap-3 text-left disabled:opacity-45"
+                      className="flex min-h-14 min-w-0 flex-1 flex-col justify-center py-1.5 text-left disabled:opacity-45"
                     >
-                      <span className="min-w-0">
-                        <span className={cn("block truncate", cart[item.id] > 0 && "font-semibold")}>{item.name}</span>
-                        {!item.available && <span className="text-sm text-fg-muted">En rupture</span>}
+                      <span className={cn("line-clamp-2 break-words", cart[item.id] > 0 && "font-semibold")}>{item.name}</span>
+                      <span className="text-sm text-fg-muted tabular-nums">
+                        {formatPrice(item.price)}
+                        {!item.available && ", en rupture"}
                       </span>
-                      <span className="shrink-0 text-sm text-fg-muted tabular-nums">{formatPrice(item.price)}</span>
                     </button>
                     {cart[item.id] > 0 ? (
                       <span className="flex shrink-0 items-center">
@@ -114,7 +115,9 @@ export function AddDialog({ establishmentId, menu, target, onClose, onAdded }: A
                         >
                           <Minus aria-hidden="true" className="size-4" />
                         </button>
-                        <span className="w-8 text-center font-display text-lg font-bold tabular-nums">{cart[item.id]}</span>
+                        <span className="w-7 text-center font-display text-lg font-bold tabular-nums" aria-live="polite">
+                          {cart[item.id]}
+                        </span>
                       </span>
                     ) : null}
                     <button

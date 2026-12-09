@@ -45,6 +45,6 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_HINTS: Record<Role, string> = {
   owner: "Tout, y compris l'abonnement et l'équipe.",
   manager: "Le menu, la page, les tables, les chiffres et les commandes.",
-  waiter: "Les commandes et les ruptures.",
-  kitchen: "Les commandes et les ruptures.",
+  waiter: "Servir, prendre les commandes de vive voix, encaisser et marquer les ruptures.",
+  kitchen: "Accepter les commandes, les préparer, dire « Prête » et marquer les ruptures, sans voir les prix.",
 };

@@ -413,7 +413,7 @@ export async function staffOrder(
   tabId: string | null,
   requestId: string,
   built: { lines: OrderLine[]; total: number },
-): Promise<{ order: Order; tab: Tab } | null> {
+): Promise<{ order: Order; tab: Tab; repeated: boolean } | null> {
   await assertWritable();
   const now = Date.now();
   const { establishmentId } = seat;
@@ -428,7 +428,7 @@ export async function staffOrder(
     // La réponse s'est perdue en route : ce plat est déjà sur l'addition.
     if (existing?.tabId) {
       const tab = given ?? one<TabData>(await transaction.get(tabs(establishmentId).doc(existing.tabId)));
-      return tab ? { order: existing, tab } : null;
+      return tab ? { order: existing, tab, repeated: true } : null;
     }
     if (tabId && (!given || given.status !== "open" || given.tableId !== seat.tableId)) return null;
     const at = given ? null : await tabsAt(transaction, seat);
@@ -456,7 +456,7 @@ export async function staffOrder(
     transaction.create(ref, data);
     countSale(transaction, establishmentId, now, 1, built.total);
     const order = { ...data, id: requestId };
-    if (!host) return { order, tab };
+    if (!host) return { order, tab, repeated: false };
     const patch = {
       label,
       orders: [...host.orders, requestId],
@@ -467,7 +467,7 @@ export async function staffOrder(
       orderedAt: now,
     };
     transaction.update(tabs(establishmentId).doc(host.id), patch);
-    return { order, tab: { ...host, ...patch } };
+    return { order, tab: { ...host, ...patch }, repeated: false };
   });
 }
 

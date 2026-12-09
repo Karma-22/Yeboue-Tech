@@ -210,6 +210,11 @@ export async function listMembers(establishmentId: string): Promise<Member[]> {
   return snapshot.docs.map((doc) => ({ ...(doc.data() as Omit<Member, "userId">), userId: doc.id }));
 }
 
+/** L'équipe a-t-elle quelqu'un à ce rôle ? Une seule lecture. */
+export async function hasRole(establishmentId: string, role: Role): Promise<boolean> {
+  return !(await members(establishmentId).where("role", "==", role).limit(1).get()).empty;
+}
+
 export async function addMember(
   establishmentId: string,
   user: UserProfile,

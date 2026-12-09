@@ -41,9 +41,11 @@ import { keepTab, payTab, reopenTab, staffOrder } from "@/lib/db/tabs";
 import { ORDER_STATUSES, ROLES, type Order, type OrderStatus, type Role, type Tab } from "@/lib/db/types";
 import { adminAuth } from "@/lib/firebase/admin";
 import { describeSchedule, isTime, readSchedule } from "@/lib/orders/hours";
+import { stationIn } from "@/lib/orders/crew";
 import { buildOrderLines, MAX_LINES, MAX_QUANTITY } from "@/lib/orders/rules";
+import { canMove, handlesTables } from "@/lib/orders/stations";
 import { loadPublicPage } from "@/lib/public/load";
-import { notifyTest, pushPublicKey } from "@/lib/push/notify";
+import { notifyStaff, notifyTest, pushPublicKey } from "@/lib/push/notify";
 import { pushDeviceSchema } from "@/lib/push/schema";
 import { getCatalog, getSettings } from "@/lib/settings/load";
 import { METHOD_LABELS } from "@/lib/settings/types";
@@ -357,16 +359,22 @@ export async function liveToken(establishmentId: string): Promise<string> {
   return adminAuth().createCustomToken(access.session.userId);
 }
 
+/** La salle ne touche pas à ce qui se fait en cuisine, ni la cuisine à l'argent (ARCHITECTURE.md §2). */
+const NOT_YOURS = "Ce geste revient à un autre poste.";
+
 export async function advanceOrder(
   establishmentId: string,
   orderId: string,
   status: OrderStatus,
   reason = "",
 ): Promise<ActionResult> {
-  await assertAccess(establishmentId, "orders.handle");
+  const access = await assertAccess(establishmentId, "orders.handle");
   if (!ORDER_STATUSES.includes(status)) return { ok: false, message: "État inconnu." };
+  if (!canMove(await stationIn(access), status)) return { ok: false, message: NOT_YOURS };
   try {
-    await setOrderStatus(establishmentId, orderId, status, { rejectReason: String(reason).trim().slice(0, 120) });
+    const order = await setOrderStatus(establishmentId, orderId, status, { rejectReason: String(reason).trim().slice(0, 120) });
+    // La cuisine a fini : les serveurs l'apprennent, même téléphone verrouillé.
+    if (status === "ready") after(() => notifyStaff(order, "ready"));
   } catch (error) {
     // Un collègue a été plus rapide : la commande a déjà avancé.
     if (error instanceof TransitionError) return { ok: false, message: "Cette commande a déjà changé d'état." };
@@ -394,6 +402,7 @@ export async function addToTable(
   input: z.input<typeof staffOrderSchema>,
 ): Promise<ActionResult & { order?: Order; tab?: Tab }> {
   const access = await assertAccess(establishmentId, "orders.handle");
+  if (!handlesTables(await stationIn(access))) return { ok: false, message: NOT_YOURS };
   if (!hasFeature(access.establishment.subscription, "dineInOrders", Date.now(), await getCatalog())) {
     return { ok: false, message: "La commande sur place n'est pas ouverte." };
   }
@@ -421,26 +430,35 @@ export async function addToTable(
     parsed.data.requestId,
     built,
   );
-  return result ? { ok: true, ...result } : { ok: false, message: "Cette addition vient d'être fermée." };
+  if (!result) return { ok: false, message: "Cette addition vient d'être fermée." };
+  const { order, tab, repeated } = result;
+  // La cuisine doit le préparer : rien d'autre ne la prévient, la commande est acceptée d'office.
+  if (!repeated) after(() => notifyStaff(order, "taken", access.session.userId));
+  return { ok: true, order, tab };
+}
+
+/** Cette personne s'occupe-t-elle des tables et de l'argent ? */
+async function tablesHand(establishmentId: string): Promise<boolean> {
+  return handlesTables(await stationIn(await assertAccess(establishmentId, "orders.handle")));
 }
 
 /** « Payée » : l'addition se ferme et la table redevient libre. */
 export async function payTable(establishmentId: string, id: string): Promise<ActionResult> {
-  await assertAccess(establishmentId, "orders.handle");
+  if (!(await tablesHand(establishmentId))) return { ok: false, message: NOT_YOURS };
   if (!tabId.safeParse(id).success || !(await payTab(establishmentId, id))) return { ok: false, message: "Cette addition est déjà fermée." };
   return { ok: true };
 }
 
 /** « Payée » a été touchée par erreur. */
 export async function reopenTable(establishmentId: string, id: string): Promise<ActionResult> {
-  await assertAccess(establishmentId, "orders.handle");
+  if (!(await tablesHand(establishmentId))) return { ok: false, message: NOT_YOURS };
   const done = tabId.safeParse(id).success && (await reopenTab(establishmentId, id));
   return done ? { ok: true } : { ok: false, message: "Il est trop tard pour la rouvrir." };
 }
 
 /** « Pas encore » payée : de nouveaux clients sont arrivés, mais ceux-là sont toujours à table. */
 export async function keepTable(establishmentId: string, id: string): Promise<ActionResult> {
-  await assertAccess(establishmentId, "orders.handle");
+  if (!(await tablesHand(establishmentId))) return { ok: false, message: NOT_YOURS };
   const done = tabId.safeParse(id).success && (await keepTab(establishmentId, id));
   return done ? { ok: true } : { ok: false, message: "Cette addition est déjà fermée." };
 }

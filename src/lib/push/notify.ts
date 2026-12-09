@@ -2,8 +2,10 @@ import "server-only";
 
 import { site } from "@/config/site";
 import { isLockedError } from "@/lib/db/core";
+import { listMembers } from "@/lib/db/establishments";
 import { listAdminPush, listDevices, removeAdminPush, removeDevice, type PushDevice } from "@/lib/db/push";
 import type { Order } from "@/lib/db/types";
+import { audienceOf } from "@/lib/orders/stations";
 import { groupLines } from "@/lib/orders/tab";
 import { formatPrice } from "@/lib/utils/format";
 import { publicKeyOf, push } from "./web-push";
@@ -55,25 +57,46 @@ const summary = (order: Pick<Order, "lines" | "note">) =>
   [groupLines(order.lines).map((line) => `${line.quantity} × ${line.name}`).join(", "), order.note ? `« ${order.note} »` : ""].filter(Boolean).join("\n");
 
 /**
- * Annonce une commande à tous les appareils de l'équipe. Ne fait jamais échouer
- * l'appelant : la commande est déjà enregistrée, et l'écran l'affiche de toute façon.
+ * Ce qui fait sonner l'équipe. `taken` : une commande prise de vive voix par un
+ * membre de l'équipe ; `ready` : la cuisine l'a dite prête.
  */
-export async function notifyStaff(order: Order, reason: "new" | "added" | "nudge" | "cancelled"): Promise<void> {
+export type StaffNews = "new" | "added" | "nudge" | "cancelled" | "taken" | "ready";
+
+/**
+ * Annonce une commande aux téléphones de ceux qu'elle concerne (ARCHITECTURE.md
+ * §6.6) : la cuisine et les responsables pour une commande, les serveurs quand
+ * elle est prête. `author` : celui qui l'a prise, qui n'a pas besoin qu'on le
+ * prévienne. Ne fait jamais échouer l'appelant : la commande est déjà
+ * enregistrée, et l'écran l'affiche de toute façon.
+ */
+export async function notifyStaff(order: Order, reason: StaffNews, author?: string): Promise<void> {
   try {
     if (!privateKey()) return;
     const devices = await listDevices(order.establishmentId);
     if (devices.length === 0) return;
-    const title = {
-      new: `${order.tableLabel} : ${formatPrice(order.total)}`,
-      added: `${order.tableLabel} a ajouté un plat : ${formatPrice(order.total)}`,
-      nudge: `${order.tableLabel} attend toujours`,
-      cancelled: `${order.tableLabel} a annulé`,
-    }[reason];
-    await deliver(
-      devices,
-      { title, body: summary(order), tag: `commande-${order.id}`, url: `/app/${order.establishmentId}/commandes` },
-      (id) => removeDevice(order.establishmentId, id),
-    );
+    const members = await listMembers(order.establishmentId);
+    const told = audienceOf(members, reason === "ready" ? "floor" : "kitchen");
+    if (author) told.delete(author);
+    const cooks = new Set(members.filter((member) => member.role === "kitchen").map((member) => member.userId));
+    const reached = devices.filter((device) => told.has(device.userId));
+    // La cuisine ne voit pas les prix : elle prépare, elle n'encaisse pas.
+    const title = (priced: boolean) => {
+      const price = priced ? ` : ${formatPrice(order.total)}` : "";
+      return {
+        new: `${order.tableLabel}${price || " : nouvelle commande"}`,
+        added: `${order.tableLabel} a ajouté un plat${price}`,
+        nudge: `${order.tableLabel} attend toujours`,
+        cancelled: `${order.tableLabel} a annulé`,
+        taken: `${order.tableLabel} : commande prise par le serveur`,
+        ready: `${order.tableLabel} : c'est prêt`,
+      }[reason];
+    };
+    const forget = (id: string) => removeDevice(order.establishmentId, id);
+    const message = { body: summary(order), tag: `commande-${order.id}`, url: `/app/${order.establishmentId}/commandes` };
+    await Promise.all([
+      deliver(reached.filter((device) => cooks.has(device.userId)), { ...message, title: title(false) }, forget),
+      deliver(reached.filter((device) => !cooks.has(device.userId)), { ...message, title: title(true) }, forget),
+    ]);
   } catch (error) {
     console.error("Notification non envoyée :", error instanceof Error ? error.message : error);
   }

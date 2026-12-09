@@ -141,7 +141,7 @@ export function PushCard({ scope: establishmentId, publicKey, add, remove, texts
         </p>
       </div>
       {support === "ready" && (
-        <Button variant={active ? "outline" : "primary"} size="sm" loading={busy} onClick={active ? disable : enable}>
+        <Button variant={active ? "outline" : "primary"} loading={busy} onClick={active ? disable : enable}>
           {active ? "Ne plus recevoir" : "Activer sur ce téléphone"}
         </Button>
       )}

@@ -9,6 +9,8 @@ export function Switch({ className, ...props }: React.ComponentProps<typeof Swit
     <SwitchPrimitive.Root
       className={cn(
         "peer inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full bg-line-strong p-0.5",
+        // Une zone invisible autour : 44 px de haut sous le doigt, sans grossir le dessin.
+        "relative before:absolute before:-inset-2 before:content-['']",
         "transition-colors duration-200 ease-out",
         "data-[state=checked]:bg-fg",
         "disabled:cursor-not-allowed disabled:opacity-50",

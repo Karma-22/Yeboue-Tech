@@ -12,7 +12,9 @@ import { getCatalog } from "@/lib/settings/load";
 import { listOrdersSince } from "@/lib/db/orders";
 import { listOpenTabs } from "@/lib/db/tabs";
 import { loadPublicPage } from "@/lib/public/load";
+import { stationIn } from "@/lib/orders/crew";
 import { closedNow, closedText } from "@/lib/orders/hours";
+import { handlesTables, type Station } from "@/lib/orders/stations";
 import type { Establishment } from "@/lib/db/types";
 import { pushPublicKey } from "@/lib/push/notify";
 
@@ -43,6 +45,14 @@ async function staffMenu(slug: string): Promise<StaffMenu> {
       .filter((category) => category.items.length > 0),
   };
 }
+
+/** Chaque poste a son écran (ARCHITECTURE.md §6.6). */
+const TITLES: Record<Station, string> = { all: "Commandes", kitchen: "Cuisine", floor: "Salle" };
+const HINTS: Record<Station, string> = {
+  all: "Gardez cette page ouverte pendant le service : les commandes s'y affichent toutes seules.",
+  kitchen: "Les commandes à préparer arrivent ici toutes seules. Touchez « Prête » quand c'est prêt : le serveur est prévenu.",
+  floor: "Les plats prêts passent en tête : vous êtes prévenu dès que la cuisine touche « Prête ».",
+};
 
 /** La pause, et la fermeture prévue par les horaires, à cet instant. */
 function serviceState(establishment: Establishment) {
@@ -79,11 +89,24 @@ export default async function OrdersPage({ params }: PageProps<"/app/[estId]/com
     );
   }
 
-  const [{ since, orders, tabs }, menu] = await Promise.all([currentService(estId), staffMenu(establishment.slug)]);
+  const station = await stationIn({ establishment, member });
+  // La cuisine ne prend pas de commande de vive voix : elle n'a pas besoin de la carte.
+  const [{ since, orders, tabs }, menu] = await Promise.all([
+    currentService(estId),
+    handlesTables(station) ? staffMenu(establishment.slug) : { tables: [], categories: [] },
+  ]);
   return (
     <>
-      <PageHeader title="Commandes" description="Gardez cette page ouverte pendant le service : les commandes s'y affichent toutes seules." />
-      <OrdersBoard establishmentId={estId} initial={{ orders, tabs }} since={since} menu={menu} pushKey={pushPublicKey()} service={serviceState(establishment)} />
+      <PageHeader title={TITLES[station]} description={HINTS[station]} />
+      <OrdersBoard
+        establishmentId={estId}
+        station={station}
+        initial={{ orders, tabs }}
+        since={since}
+        menu={menu}
+        pushKey={pushPublicKey()}
+        service={serviceState(establishment)}
+      />
     </>
   );
 }

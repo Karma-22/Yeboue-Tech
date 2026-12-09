@@ -30,7 +30,8 @@ export default async function HelpPage({ params }: PageProps<"/app/[estId]/aide"
             href={whatsappUrl(`Bonjour, j'ai une question au sujet de « ${establishment.name} ».`, contact.whatsapp)}
             target="_blank"
             rel="noopener noreferrer"
-            className={buttonStyles({ variant: "ghost", size: "sm", className: "mt-3" })}
+            // Le numéro passe à la ligne sur un petit téléphone, plutôt que de pousser la carte hors de l'écran.
+            className={buttonStyles({ variant: "ghost", className: "mt-3 h-auto min-h-11 py-2 text-left whitespace-normal" })}
           >
             <MessageCircle aria-hidden="true" className="size-4" />
             C&apos;est urgent : WhatsApp {contact.display}

@@ -10,11 +10,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import type { Order, OrderStatus, Tab } from "@/lib/db/types";
 import { isOpen, STATUS_LABELS } from "@/lib/orders/rules";
+import { canMove, handlesTables, type Station } from "@/lib/orders/stations";
 import { groupLines, isAlive } from "@/lib/orders/tab";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format";
+import { KitchenView } from "./orders/kitchen-view";
 import { PauseControl, type Service } from "./orders/pause-control";
 import { PushCard } from "./orders/push-card";
+import { ServeList } from "./orders/serve-list";
 import { AddDialog, TableDialog, type StaffMenu, type Target } from "./orders/staff-menu";
 import { clock, LoneOrder, plural, summary, TabCard, TONE, type BoardActions } from "./orders/tab-card";
 import { useOrders } from "./orders/use-orders";
@@ -22,11 +25,15 @@ import { useRinger } from "./orders/use-ringer";
 
 /*
  * L'écran de commandes (ARCHITECTURE.md §6.6) : une carte par addition. Les
- * commandes arrivent en direct, et sonnent jusqu'à ce qu'on réponde.
+ * commandes arrivent en direct, et sonnent jusqu'à ce qu'on réponde. Chaque
+ * poste a le sien : la cuisine voit des bons sans prix, le serveur ce qu'il
+ * doit servir et encaisser, le propriétaire et le gérant tout.
  */
 
 interface OrdersBoardProps {
   establishmentId: string;
+  /** Le poste de celui qui regarde : ce qu'il voit et les boutons qu'il peut toucher. */
+  station: Station;
   /** Ce qui est déjà là au chargement de la page. */
   initial: { orders: Order[]; tabs: Tab[] };
   /** L'écoute commence à cet instant : on ne suit que le service en cours. */
@@ -41,7 +48,7 @@ interface OrdersBoardProps {
 
 const LOST = "Le serveur n'a pas répondu : Internet a peut-être coupé. Réessayez.";
 
-export function OrdersBoard({ establishmentId, initial, since: start, menu, pushKey, service }: OrdersBoardProps) {
+export function OrdersBoard({ establishmentId, station, initial, since: start, menu, pushKey, service }: OrdersBoardProps) {
   const { orders, setOrders, tabs, setTabs, paidIds, link, lostAt } = useOrders(establishmentId, initial, start);
   const [now, setNow] = useState(start);
   const [rejecting, setRejecting] = useState<Order | null>(null);
@@ -73,7 +80,17 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
   const ofTab = (tab: Tab) => orders.filter((order) => order.tabId === tab.id).sort((a, b) => a.createdAt - b.createdAt);
   const known = new Set(tabs.map((tab) => tab.id));
   const waiting = orders.filter((order) => order.status === "new").sort((a, b) => a.createdAt - b.createdAt);
-  const { ready, muted, unlock, setMuted } = useRinger({ waiting: waiting.length, alarm: link === "lost", heading: waiting[0]?.tableLabel ?? "Commandes" });
+  const toServe = orders.filter((order) => order.status === "ready").sort((a, b) => a.updatedAt - b.updatedAt);
+  // La salle n'accepte pas : elle entend une note à chaque plat prêt. La cuisine, elle, à chaque commande prise par le serveur.
+  const floor = station === "floor";
+  const { ready, muted, unlock, setMuted } = useRinger({
+    waiting: floor ? 0 : waiting.length,
+    chime: floor ? toServe.length : station === "kitchen" ? orders.filter((order) => order.by === "staff" && order.status === "accepted").length : 0,
+    count: floor ? toServe.length : waiting.length,
+    alarm: link === "lost",
+    heading: (floor ? toServe[0]?.tableLabel : waiting[0]?.tableLabel) ?? "Commandes",
+  });
+  const tables = handlesTables(station);
 
   // À faire : une addition (ou une commande seule) qui attend quelque chose. Un client qui relance passe devant ; sinon, la plus ancienne d'abord.
   const todo = [
@@ -132,7 +149,10 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
         () => setTabs((current) => current.map((entry) => (entry.id === tab.id ? { ...entry, strangers: false } : entry))),
       ),
     addTo: (tab) => setTarget({ tableId: tab.tableId, tabId: tab.id, label: tab.label }),
+    may: (to) => canMove(station, to),
   };
+  // Sur les additions, le serveur suit où en est chaque commande sans y toucher : « Servie » est dans « À servir ».
+  const onTabs: BoardActions = floor ? { ...actions, may: () => false } : actions;
 
   return (
     <div>
@@ -151,12 +171,12 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
         <button
           type="button"
           onClick={() => void unlock()}
-          className="mb-6 flex w-full items-center gap-4 rounded-lg bg-accent p-5 text-left text-on-accent"
+          className="mb-6 flex w-full items-center gap-4 rounded-lg bg-accent p-4 text-left text-on-accent sm:p-5"
         >
-          <Volume2 aria-hidden="true" className="size-8 shrink-0" />
+          <Volume2 aria-hidden="true" className="size-7 shrink-0 sm:size-8" />
           <span>
-            <strong className="block font-display text-xl leading-tight">Touchez ici pour que ça sonne</strong>
-            Sans ce geste, votre navigateur garde le silence quand une commande arrive.
+            <strong className="block font-display text-lg leading-tight sm:text-xl">Touchez ici pour que ça sonne</strong>
+            Sans ce geste, votre navigateur garde le silence quand {floor ? "un plat est prêt" : "une commande arrive"}.
           </span>
         </button>
       )}
@@ -174,7 +194,7 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
         </Badge>
         <span className="flex flex-wrap gap-2">
           <PauseControl establishmentId={establishmentId} service={service} />
-          <Button variant="outline" size="sm" onClick={() => setMuted(!muted)}>
+          <Button variant="outline" onClick={() => setMuted(!muted)}>
           {muted ? <VolumeX aria-hidden="true" className="size-4" /> : <Volume2 aria-hidden="true" className="size-4" />}
           {muted ? "Remettre la sonnerie" : "Couper la sonnerie"}
           </Button>
@@ -182,13 +202,23 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
       </div>
       <PauseControl establishmentId={establishmentId} service={service} banner />
 
+      {error && (
+        <p role="alert" className="mb-4 rounded-md bg-danger-soft px-4 py-3 text-sm font-medium text-danger-text">
+          {error}
+        </p>
+      )}
+
+      {station === "kitchen" ? (
+        <KitchenView orders={orders} now={now} actions={actions} />
+      ) : (
+        <>
       {/* Toute la salle d'un coup d'œil : combien de tables, et combien à encaisser. */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-line bg-surface-raised px-5 py-4">
-        <p>
+      <div className="mb-6 flex items-center justify-between gap-4 rounded-lg border border-line bg-surface-raised px-5 py-4">
+        <p className="min-w-0">
           <span className="block font-display text-2xl leading-tight font-bold tabular-nums">{formatPrice(open.reduce((sum, tab) => sum + tab.total, 0))}</span>
           <span className="text-sm text-fg-muted">{open.length === 0 ? "Aucune table ouverte" : `${plural(open.length, "table")} ouverte${open.length > 1 ? "s" : ""}, à encaisser`}</span>
         </p>
-        <Button variant="secondary" onClick={() => setPicking(true)}>
+        <Button variant="secondary" onClick={() => setPicking(true)} aria-label="Prendre une commande à une table">
           <Plus aria-hidden="true" className="size-4" />
           Table
         </Button>
@@ -201,7 +231,6 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
           </span>
           <Button
             variant="outline"
-            size="sm"
             disabled={pending}
             onClick={() =>
               run(
@@ -218,15 +247,12 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
         </p>
       )}
 
-      {error && (
-        <p role="alert" className="mb-4 rounded-md bg-danger-soft px-4 py-3 text-sm font-medium text-danger-text">
-          {error}
-        </p>
-      )}
+      {floor && <ServeList orders={toServe} tabs={tabs} actions={actions} />}
+      {floor && todo.length > 0 && <h2 className="mb-4 font-display text-lg font-bold">En cours ({todo.length})</h2>}
 
       {todo.length === 0 && (
         <div className="rounded-lg border border-dashed border-line-strong p-10 text-center">
-          <p className="font-display text-xl font-bold">Rien à préparer.</p>
+          <p className="font-display text-xl font-bold">{floor ? "Aucune commande en cours." : "Rien à préparer."}</p>
           <p className="mt-2 text-fg-muted">Une commande apparaît ici dès qu&apos;une table envoie son panier.</p>
         </div>
       )}
@@ -247,9 +273,9 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
               )}
             >
               {card.tab ? (
-                <TabCard tab={card.tab} orders={card.orders} now={now} actions={actions} />
+                <TabCard tab={card.tab} orders={card.orders} now={now} actions={onTabs} />
               ) : (
-                <LoneOrder order={card.orders[0]} paid={paidIds.includes(card.orders[0].tabId ?? "")} now={now} actions={actions} />
+                <LoneOrder order={card.orders[0]} paid={paidIds.includes(card.orders[0].tabId ?? "")} now={now} actions={onTabs} />
               )}
             </motion.li>
           ))}
@@ -262,7 +288,7 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
           <ul className="grid items-start gap-3 sm:grid-cols-2">
             {seated.map((tab) => (
               <li key={tab.id} className="rounded-lg border border-line bg-surface-raised p-4">
-                <TabCard tab={tab} orders={ofTab(tab)} now={now} compact actions={actions} />
+                <TabCard tab={tab} orders={ofTab(tab)} now={now} compact actions={onTabs} />
               </li>
             ))}
           </ul>
@@ -286,7 +312,7 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
                 </span>
                 <span className="ml-auto flex items-center gap-3">
                   <span className="font-semibold tabular-nums">{formatPrice(tab.total)}</span>
-                  <Button size="sm" variant="secondary" disabled={pending} onClick={() => actions.pay(tab)}>
+                  <Button variant="secondary" disabled={pending} onClick={() => actions.pay(tab)}>
                     Payée
                   </Button>
                 </span>
@@ -323,8 +349,10 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
           </ul>
         </details>
       )}
+        </>
+      )}
 
-      {picking && (
+      {tables && picking && (
         <TableDialog
           menu={menu}
           tabs={tabs}
@@ -336,7 +364,7 @@ export function OrdersBoard({ establishmentId, initial, since: start, menu, push
           }}
         />
       )}
-      {target && (
+      {tables && target && (
         <AddDialog
           establishmentId={establishmentId}
           menu={menu}

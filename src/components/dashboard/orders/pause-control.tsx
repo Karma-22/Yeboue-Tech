@@ -51,7 +51,7 @@ export function PauseControl({ establishmentId, service, banner = false }: { est
             {service.pausedUntil ? `Elles reprennent toutes seules à ${hour(service.pausedUntil)}.` : "Jusqu'à ce que vous les repreniez."} Vos clients voient
             la carte, mais ne peuvent pas envoyer.
           </span>
-          <Button size="sm" loading={pending} onClick={() => run(null)}>
+          <Button loading={pending} onClick={() => run(null)}>
             <Play aria-hidden="true" className="size-4" />
             Reprendre maintenant
           </Button>
@@ -68,7 +68,7 @@ export function PauseControl({ establishmentId, service, banner = false }: { est
   return (
     <>
       {!paused && (
-        <Button variant="outline" size="sm" onClick={() => setChoosing(true)}>
+        <Button variant="outline" onClick={() => setChoosing(true)}>
           <Pause aria-hidden="true" className="size-4" />
           Pause
         </Button>

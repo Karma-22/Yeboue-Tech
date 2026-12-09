@@ -67,8 +67,20 @@ function readMuted(): boolean {
   }
 }
 
-/** `waiting` : le nombre de commandes sans réponse. `alarm` : l'écran est coupé d'Internet. `heading` : ce qu'annonce l'onglet. */
-export function useRinger({ waiting, alarm, heading }: { waiting: number; alarm: boolean; heading: string }) {
+interface RingerOptions {
+  /** Le nombre de commandes sans réponse : la sonnerie insiste tant qu'il y en a. */
+  waiting: number;
+  /** Ce qui mérite une seule note quand il augmente : un plat prêt pour le serveur. */
+  chime?: number;
+  /** Le nombre qu'annonce l'onglet. */
+  count?: number;
+  /** L'écran est coupé d'Internet. */
+  alarm: boolean;
+  /** Ce qu'annonce l'onglet. */
+  heading: string;
+}
+
+export function useRinger({ waiting, chime = 0, count = waiting, alarm, heading }: RingerOptions) {
   const audio = useRef<AudioContext | null>(null);
   /** Le navigateur accepte de faire du bruit : il faut pour cela un premier geste sur la page. */
   const [ready, setReady] = useState(false);
@@ -95,14 +107,17 @@ export function useRinger({ waiting, alarm, heading }: { waiting: number; alarm:
     if (!next && audio.current) play(audio.current, ORDER, false);
   };
 
-  // Le premier toucher, n'importe où sur la page, suffit à autoriser le son.
+  // Le premier toucher, n'importe où sur la page, suffit à autoriser le son. On attend le clic, et non le
+  // doigt posé : le bandeau qui le demande disparaît alors après que le bouton touché a reçu son clic. Avant,
+  // la page remontait sous le doigt, et le premier bouton touché sur Android ne répondait pas. Sur téléphone,
+  // le navigateur n'autorise d'ailleurs le son qu'une fois le doigt levé.
   useEffect(() => {
     if (ready) return;
     const wake = () => void unlock();
-    window.addEventListener("pointerdown", wake);
+    window.addEventListener("click", wake, true);
     window.addEventListener("keydown", wake);
     return () => {
-      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("click", wake, true);
       window.removeEventListener("keydown", wake);
     };
   }, [ready, unlock]);
@@ -120,12 +135,22 @@ export function useRinger({ waiting, alarm, heading }: { waiting: number; alarm:
     return play(audio.current, ALARM, true);
   }, [ready, muted, alarm]);
 
+  // Une note, une seule, quand il y a quelque chose de plus : on l'entend sans qu'elle insiste.
+  const heard = useRef(chime);
+  useEffect(() => {
+    const before = heard.current;
+    heard.current = chime;
+    if (chime <= before || !ready || muted || !audio.current) return;
+    navigator.vibrate?.([200, 100, 200]);
+    play(audio.current, ORDER, false);
+  }, [chime, ready, muted]);
+
   // L'onglet annonce les commandes, pour qui travaille dans un autre. Réécrit chaque seconde : le site
   // pose lui-même son titre après coup, et il effacerait le nôtre.
   useEffect(() => {
-    if (waiting === 0 && !alarm) return;
+    if (count === 0 && !alarm) return;
     const before = document.title;
-    const announce = alarm ? "Connexion perdue" : `(${waiting}) ${heading}`;
+    const announce = alarm ? "Connexion perdue" : `(${count}) ${heading}`;
     const write = () => {
       if (document.title !== announce) document.title = announce;
     };
@@ -135,7 +160,7 @@ export function useRinger({ waiting, alarm, heading }: { waiting: number; alarm:
       window.clearInterval(timer);
       document.title = before;
     };
-  }, [waiting, alarm, heading]);
+  }, [count, alarm, heading]);
 
   // L'écran reste allumé pendant le service. Le téléphone le rend dès qu'on quitte la page.
   useEffect(() => {

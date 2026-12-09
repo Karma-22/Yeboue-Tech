@@ -1104,6 +1104,63 @@ Une application à part, pour lire et écrire des notes en Markdown. Elle ne s'i
 
 ---
 
+## Q. Un écran par poste, et l'écran des commandes sur téléphone (9 décembre 2026)
+
+### Q.1 Ce que tu as demandé
+1. Sur Android, l'écran des commandes « n'est pas du tout responsif », surtout pour ajouter une commande.
+2. Le cuisinier ne doit pas voir « Payée » : il ne sait pas si le client a payé. Il garde Nouvelle, En préparation, Prête.
+3. Le serveur doit avoir sa page à lui.
+4. Quand la cuisine touche « Prête », une notification part.
+
+Tes réponses : « Prête » prévient **les serveurs** ; une nouvelle commande sonne **en cuisine et chez le gérant** (chez tout le monde s'il n'y a personne en cuisine) ; c'est **la cuisine** qui accepte ou refuse.
+
+### Q.2 Qui fait quoi maintenant
+
+| Geste | Propriétaire, gérant | Serveur | Cuisine |
+|---|:-:|:-:|:-:|
+| Voir les commandes, mettre en pause, marquer une rupture | ✓ | ✓ | ✓ |
+| Accepter, refuser, dire « Prête », annuler | ✓ | seulement s'il n'y a pas de compte « Cuisine » | ✓ |
+| Dire « Servie » | ✓ | ✓ | |
+| « + Ajouter », « + Table », « Payée », « Rouvrir » | ✓ | ✓ | |
+| Voir les prix | ✓ | ✓ | |
+
+Pourquoi l'exception du serveur : beaucoup de maquis n'auront pas de téléphone en cuisine. Sans elle, les commandes resteraient « Nouvelle » jusqu'à ce que le patron passe. Dès qu'un compte « Cuisine » rejoint l'équipe, le serveur perd ces boutons tout seul.
+
+Ce n'est pas seulement caché : le serveur du site refuse le geste si le poste ne le permet pas (« Ce geste revient à un autre poste. »). Les règles sont dans `src/lib/orders/stations.ts`, avec leurs tests.
+
+### Q.3 Les trois écrans (même adresse : « Commandes »)
+- **Cuisine** : des bons, sans aucun prix. « Nouvelles » (Accepter, Refuser), « En préparation » (Prête, Annuler), puis « Prêtes », qui attendent le serveur, sans bouton. Une commande prise par le serveur porte « Pris par le serveur ».
+- **Salle** (le serveur) : « À servir » en tête, avec « Servie » ; puis les additions en cours, où il voit l'état de chaque commande ; « + Table », « + Ajouter », « Partager », « Payée ».
+- **Propriétaire et gérant** : l'écran de toujours, avec tous les boutons.
+
+### Q.4 Qui est prévenu, et comment
+| Ce qui arrive | Notification sur le téléphone | Sur l'écran ouvert |
+|---|---|---|
+| Un client envoie, complète, relance ou annule | Cuisine, propriétaire, gérant (tout le monde s'il n'y a pas de cuisine). La cuisine ne voit pas le prix dans le titre. | La sonnerie insiste jusqu'à « Accepter » |
+| Le serveur prend une commande de vive voix | Les mêmes, sauf lui | Une note chez la cuisine |
+| La cuisine touche « Prête » | Les serveurs (le propriétaire et le gérant s'il n'y a pas de serveur) | Une note chez le serveur, une seule |
+
+Pour recevoir les notifications, chacun touche « Activer sur ce téléphone » sur son propre téléphone, une fois.
+
+### Q.5 Le téléphone
+Essayé sur un écran d'Android de 360 px, avec de vrais touchers simulés. Ce qui gênait :
+- **le premier toucher ne répondait pas** : il autorisait le son, et le grand bandeau orange « Touchez ici pour que ça sonne » disparaissait pendant que le doigt était posé. Toute la page remontait sous le doigt, et le bouton visé (« + Table », « + Ajouter », « Accepter ») ne recevait pas le clic. Le bandeau disparaît maintenant juste après le clic ;
+- les boutons du service (« Payée », « + Ajouter », « Partager », « Pause », « Couper la sonnerie », « Oui, payée ») faisaient 36 px, sous le minimum de 44 px : ils font maintenant 44 px ;
+- en bas d'une addition, le total, « Payée » et les deux autres boutons se cassaient sur deux lignes au hasard : le total et « Payée » d'abord, puis « Partager » et « Ajouter » côte à côte, à part égale ;
+- dans « + Ajouter », le nom d'un plat était coupé (« Brochettes de p… ») dès qu'on en choisissait un : le prix passe sous le nom, qui garde toute la largeur ;
+- quand le clavier s'ouvrait pour chercher un plat, il cachait le bas de la fenêtre : la page se rétrécit maintenant au-dessus du clavier ;
+- la page « Aide » débordait à droite : le numéro WhatsApp passe à la ligne ;
+- la croix des fenêtres et l'interrupteur « disponible » de la carte ont une zone de toucher de 44 px.
+
+### Q.6 Pour l'essayer
+1. Dans « Équipe », invite une deuxième adresse comme **Cuisine**, une troisième comme **Serveur**.
+2. Ouvre chaque lien sur un téléphone différent (ou une fenêtre de navigation privée), crée le compte.
+3. Commande depuis une table avec un quatrième téléphone : ça sonne en cuisine, pas chez le serveur ; « Accepter », puis « Prête » ; le serveur est prévenu et voit « À servir ».
+
+Ce que l'essai sur ordinateur ne remplace pas : un vrai Android et un vrai iPhone, pour le son et les notifications.
+
+---
+
 ## Sources des prix
 
 - MenuPro : https://menupro.ci/

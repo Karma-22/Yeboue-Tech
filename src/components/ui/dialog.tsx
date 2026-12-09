@@ -34,7 +34,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label="Fermer"
-          className="absolute top-3 right-3 grid size-10 place-items-center rounded-full text-fg-muted transition-colors hover:bg-fg/7 hover:text-fg"
+          className="absolute top-2.5 right-2.5 grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-fg/7 hover:text-fg"
         >
           <X aria-hidden="true" className="size-5" />
         </DialogPrimitive.Close>
